@@ -1,0 +1,15 @@
+{
+  "remote": {
+    "ssh": ["ssh", "gpu-server"],
+    "repo": "/srv/AutoHuman",
+    "conda_env": "autohuman-geo",
+    "config": "configs/default.yaml"
+  },
+  "ue": {
+    "engine": "C:/Unreal/UE_5.8",
+    "project": "C:/UnrealProjects/Characters/Characters.uproject",
+    "asset_root": "/Game/Personalized",
+    "startup_timeout": 600,
+    "stage_timeout": 1800
+  }
+}

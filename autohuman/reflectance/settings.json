@@ -1,0 +1,12 @@
+{
+  "diffusion_weights": "models/metahuman_diffusion/best_ema.pth",
+  "rcan_weights": "models/metahuman_rcan/model_best.pt",
+  "poisson_backend": "fpie-openmp",
+  "mask": "data/materials/face_mask.png",
+  "eyelid_mask": "data/materials/eyelid_completion_mask.png",
+  "init_normal": "data/materials/init_normal.png",
+  "loss_exclusion": "data/materials/loss_exclusion.png",
+  "diffuse_database": "data/textures/base_color",
+  "diffusion_config": "autohuman/reflectance/prior/config.json",
+  "normal_database": "data/textures/normal"
+}

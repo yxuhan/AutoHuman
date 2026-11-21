@@ -1,0 +1,22 @@
+{
+  "STFR": [
+    "https://github.com/yxuhan/STFR.git",
+    "7ef2d358b2a8047b4519f8b389783bce0e091ca4"
+  ],
+  "OpenDelight": [
+    "https://github.com/yxuhan/OpenDelight.git",
+    "431ad736371dcfbf2ce29cfa84b04512df4ea107"
+  ],
+  "WildCap": [
+    "https://github.com/yxuhan/WildCap.git",
+    "460437e611f556977b7ff479bbc1bebdb1298cd8"
+  ],
+  "RealDenseFace": [
+    "https://github.com/LinzhouLi/RealDenseFace.git",
+    "2821455af2c5d8996aec14000b37abf5dacc24f1"
+  ],
+  "Fast-Poisson-Image-Editing": [
+    "https://github.com/Trinkle23897/Fast-Poisson-Image-Editing.git",
+    "c33f7d67a14b07e593e80206dc0d83d0e5d605d4"
+  ]
+}

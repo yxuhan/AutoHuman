@@ -1,0 +1,10 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "Identity Python Bridge",
+  "Description": "Expose native Identity marker initialization and contour export to Python.",
+  "CanContainContent": false,
+  "Modules": [{"Name": "IdentityPythonBridge", "Type": "Editor", "LoadingPhase": "PostEngineInit"}],
+  "Plugins": [{"Name": "MetaHuman", "Enabled": true}, {"Name": "MetaHumanCharacter", "Enabled": true}]
+}

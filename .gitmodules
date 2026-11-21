@@ -1,0 +1,15 @@
+[submodule "external/STFR"]
+	path = external/STFR
+	url = https://github.com/yxuhan/STFR.git
+[submodule "external/OpenDelight"]
+	path = external/OpenDelight
+	url = https://github.com/yxuhan/OpenDelight.git
+[submodule "external/WildCap"]
+	path = external/WildCap
+	url = https://github.com/yxuhan/WildCap.git
+[submodule "external/RealDenseFace"]
+	path = external/RealDenseFace
+	url = https://github.com/LinzhouLi/RealDenseFace.git
+[submodule "external/Fast-Poisson-Image-Editing"]
+	path = external/Fast-Poisson-Image-Editing
+	url = https://github.com/Trinkle23897/Fast-Poisson-Image-Editing.git

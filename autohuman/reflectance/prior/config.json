@@ -1,0 +1,63 @@
+{
+  "model": {
+    "sigma_data": 0.5,
+    "dropout_rate": 0.05,
+    "augment_prob": 0,
+    "loss_config": "karras",
+    "loss_weighting": "soft-min-snr",
+    "loss_scales": 1,
+    "patch_size": 1,
+    "augment_wrapper": true,
+    "mapping_cond_dim": 0,
+    "unet_cond_dim": 0,
+    "cross_cond_dim": 0,
+    "cross_attn_depths": null,
+    "skip_stages": 0,
+    "has_variance": false,
+    "type": "image_v1",
+    "input_channels": 6,
+    "input_size": [
+      64,
+      64
+    ],
+    "mapping_out": 256,
+    "depths": [
+      2,
+      2,
+      2,
+      2,
+      4,
+      4
+    ],
+    "channels": [
+      128,
+      256,
+      256,
+      512,
+      512,
+      512
+    ],
+    "self_attn_depths": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ],
+    "sigma_min": 0.01,
+    "sigma_max": 160,
+    "sigma_sample_density": {
+      "type": "cosine-interpolated"
+    }
+  },
+  "dataset": {
+    "num_classes": 0
+  },
+  "cond": {
+    "type": "posenc",
+    "pos_enc_freq": 4,
+    "cond_channels": 18,
+    "coordinate_convention": "UV +V up, LR pixel centers in original 4K UV"
+  }
+}
