@@ -30,6 +30,13 @@ def message(text):
     print(time.strftime("[%H:%M:%S] ") + text, flush=True)
 
 
+def effective_settings(path, bald=False):
+    settings = read(path)
+    if bald:
+        settings["bald_edit"] = True
+    return settings
+
+
 def ensure_video(ssh, job, info, local_path):
     if local_path and sha(local_path) != info["sha256"]:
         raise ValueError("Input video changed; use a new experiment name")
@@ -157,6 +164,8 @@ def main():
     )
     p.add_argument('--eye-crease', action='store_true',
                    help='Refine the first Identity solve with automatically detected upper eye creases')
+    p.add_argument('--bald', action='store_true',
+                   help='Enable Qwen hair removal for calibrated views')
     p.add_argument("--status", action="store_true")
     p.add_argument(
         "--compare-only",
@@ -239,6 +248,7 @@ def main():
             write(folder / "result.json", result)
             ssh.upload(folder / "result.json", remote / "result.json")
             return
+        settings = effective_settings(a.settings, a.bald)
         if (folder / "local_config.json").exists() and read(
             folder / "local_config.json"
         ) != cfg:
@@ -269,7 +279,7 @@ def main():
                 )
             if request["server_config_sha256"] != config_sha:
                 raise ValueError("Server configuration changed; use a new job name")
-            if request["settings"] != read(a.settings):
+            if request["settings"] != settings:
                 raise ValueError("Settings changed; use a new experiment name")
         else:
             if not video:
@@ -277,7 +287,7 @@ def main():
             request = {
                 "server_config": server_config,
                 "server_config_sha256": config_sha,
-                "settings": read(a.settings),
+                "settings": settings,
                 "device": a.device,
                 "gs_port": 6041 + a.device,
             }
