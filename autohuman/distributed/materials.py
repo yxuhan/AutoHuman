@@ -38,10 +38,14 @@ def run(job, state, delight_only):
     server = server_settings(request)
     if request["settings"].get("bald_edit", True):
         os.environ.update(qwen_environment(server))
+    aligned = read(alignment_directory(job) / 'solved_alignment.json')
+    if request.get('eye_crease'):
+        from autohuman.crease_contract import verify_second_handoff
+        verify_second_handoff(job, aligned)
     settings = material_settings(
         server,
         request.get("native_materials", {}),
-        read(alignment_directory(job) / "solved_alignment.json")["mesh"]["path"],
+        aligned["mesh"]["path"],
     )
     keys = (
         ("mesh",)

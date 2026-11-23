@@ -16,7 +16,7 @@ ASSETS = None
 IDENTITY_NAME = None
 CHARACTER_NAME = None
 
-def configure(config):
+def configure(config, resume=False):
     global CONFIG, OUTPUT, ASSETS, IDENTITY_NAME, CHARACTER_NAME
     if STATE:
         raise RuntimeError("Creation requires a fresh worker")
@@ -25,7 +25,7 @@ def configure(config):
     IDENTITY_NAME, CHARACTER_NAME = config["identity_name"], config["character_name"]
     OUTPUT = ROOT / config["output_directory"]
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    if unreal.EditorAssetLibrary.does_asset_exist(ASSETS + "/" + CHARACTER_NAME):
+    if not resume and unreal.EditorAssetLibrary.does_asset_exist(ASSETS + "/" + CHARACTER_NAME):
         raise RuntimeError("Base character already exists; choose a new character_name")
 
 def asset(name):
@@ -38,6 +38,24 @@ def create(name, cls, factory):
     if result is None:
         raise RuntimeError("Cannot create " + name)
     return result
+
+def load_existing_identity():
+    identity = asset(IDENTITY_NAME)
+    if not isinstance(identity, unreal.MetaHumanIdentity):
+        raise RuntimeError("First native solve Identity asset is missing")
+    face = identity.find_part_of_class(unreal.MetaHumanIdentityFace)
+    if face is None or not face.get_editor_property('is_conformed') or not face.is_conformal_rig_valid():
+        raise RuntimeError('Reloaded first Identity lacks a solved conformal rig')
+    pose = face.find_pose_by_type(unreal.IdentityPoseType.NEUTRAL)
+    if pose is None or len(pose.promoted_frames) != 1:
+        raise RuntimeError("First native solve must contain exactly one neutral frame")
+    frame = pose.promoted_frames[0]
+    if not frame.frame_contours_contain_active_data() or not frame.is_front_view:
+        raise RuntimeError("First native solve frame is not active frontal data")
+    size = unreal.IdentityPythonLibrary.get_tracker_image_size()
+    STATE.update(identity=identity, face=face, pose=pose, frame=frame, mesh=asset("SM_SubjectScan"),
+                 tracking_size=(size.x, size.y))
+
 
 def import_assets():
     tasks = []

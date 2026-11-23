@@ -12,6 +12,8 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "client"), str(ROOT)]
 from autohuman.shared import read, write, utc, video_candidates
+from autohuman.crease_contract import DETECTOR_ID, INPUTS
+from autohuman.crease_fit import validate_fit
 from common import lock, sha
 from transport import SSH
 from workflow import (
@@ -56,6 +58,32 @@ def ensure_video(ssh, job, info, local_path):
     uploaded = ssh.upload(local_path, paths[0], immutable=True)
     if uploaded["sha256"] != info["sha256"]:
         raise ValueError("Video checksum changed during upload")
+
+
+def solve_with_eye_creases(folder, cfg, ssh, remote, receipt):
+    from workflow import first_geometry_ready, second_geometry_matches
+
+    first = folder / 'eye_crease/first'
+    if not first_geometry_ready(folder):
+        message('First Identity solve: capturing the textured frontal scan and fitted upper eyelids...')
+        ue_stage('geometry_first', folder, cfg)
+    if not first_geometry_ready(folder):
+        raise RuntimeError('Invalid first Identity solve; see the geometry_first logs')
+    reference_hash = sha(first / 'reference.json')
+    stage = remote / 'stages/identity' / sha(receipt)[:12] / 'eye_crease' / reference_hash
+    for name in INPUTS:
+        ssh.upload(first / name, stage / 'first' / name, immutable=True)
+    message('Detecting eye creases from the textured scan and the first-solve upper eyelids...')
+    artifacts = json.loads(ssh.run([ssh.python, ssh.root / 'autohuman/distributed/eye_crease.py',
+                                    '--job', remote, '--reference-sha256', reference_hash], timeout=3600))
+    for key, filename in [('raw','raw_prediction.json'), ('raw_overlay','raw_overlay.png'),
+                          ('curves','curves.json'), ('overlay','overlay.png')]:
+        ssh.download(artifacts[key], folder / 'eye_crease' / filename)
+    validate_fit(first, folder/'eye_crease/raw_prediction.json', read(folder/'eye_crease/curves.json'))
+    message('Second Identity solve: applying the predicted eye creases to the native frame...')
+    ue_stage('geometry_second', folder, cfg)
+    if not second_geometry_matches(folder):
+        raise RuntimeError('Second Identity solve did not produce a matching geometry handoff')
 
 
 def render_preview(folder, cfg, materials=False, compare=None):
@@ -127,6 +155,8 @@ def main():
         default=0,
         help="Physical server CUDA device for a new experiment",
     )
+    p.add_argument('--eye-crease', action='store_true',
+                   help='Refine the first Identity solve with automatically detected upper eye creases')
     p.add_argument("--status", action="store_true")
     p.add_argument(
         "--compare-only",
@@ -156,6 +186,8 @@ def main():
         )
     if sum((a.geometry_only, a.build_texture, a.masks_only, a.compare_only)) > 1:
         p.error("Choose at most one partial-run mode")
+    if a.eye_crease and a.masks_only:
+        p.error('--eye-crease requires an Identity solve, not --masks-only')
     if a.device < 0:
         p.error("--device must be nonnegative")
     full_materials = not (a.geometry_only or a.build_texture or a.masks_only)
@@ -223,6 +255,8 @@ def main():
         )
         if receipt.exists():
             request = read(receipt)
+            if a.eye_crease and request.get('eye_crease') != DETECTOR_ID:
+                raise ValueError('Existing job did not request this eye crease detector; use a new name')
             if a.masks_only and not request.get("masks_only"):
                 raise ValueError("Existing job is not a mask-only experiment")
             if request.get("masks_only") and a.build_texture:
@@ -247,6 +281,8 @@ def main():
                 "device": a.device,
                 "gs_port": 6041 + a.device,
             }
+            if a.eye_crease:
+                request['eye_crease'] = DETECTOR_ID
             if a.masks_only:
                 request["masks_only"] = True
             if cfg.get("native_materials"):
@@ -336,6 +372,11 @@ def main():
             "appearance_enabled": True,
             "iris_seed": 0,
         }
+        refine_eyes = bool(request.get('eye_crease'))
+        if refine_eyes:
+            if request['eye_crease'] != DETECTOR_ID:
+                raise ValueError('Unsupported eye crease detector for this saved request')
+            ue_cfg['eye_crease_detector'] = DETECTOR_ID
         write(folder / "ue_config.json", ue_cfg)
         preview = folder / "preview.json"
         applied = folder / "materials.json"
@@ -360,7 +401,12 @@ def main():
                 for name, digest in read(final)["files"].items()
             )
         )
-        if not final_ready and not local_geometry_ready(folder):
+        if refine_eyes:
+            from workflow import second_geometry_matches
+            if applied.exists() and not (folder/'geometry_recovery.json').is_file() and not second_geometry_matches(folder):
+                raise ValueError('Existing material/recovery data lacks a verified second solve; refusing to mix geometry')
+            final_ready = final_ready and second_geometry_matches(folder)
+        if not final_ready and (not local_geometry_ready(folder) or (refine_eyes and not second_geometry_matches(folder))):
             recovery = folder / "geometry_recovery.json"
             if recovery.is_file():
                 with lock(
@@ -368,17 +414,24 @@ def main():
                     timeout=cfg["ue"].get("stage_timeout", 1800),
                 ):
                     restore_geometry(folder, {"client_geometry": read(recovery)}, ssh)
+            elif refine_eyes:
+                solve_with_eye_creases(folder, cfg, ssh, remote, receipt)
             else:
                 message("Solving the direct no-hair 2DGS scan in MetaHuman Identity...")
                 ue_stage("geometry", folder, cfg)
+        if refine_eyes and not second_geometry_matches(folder):
+            raise ValueError('Refusing to align or publish anything but the verified second solve')
         handoff = {}
         remote_handoff = remote / "stages/identity" / sha(receipt)[:12] / "handoff"
-        for name in [
+        handoff_files = [
             "metahuman_face.obj",
             "identity_alignment.json",
             "geometry.json",
             "identity_solve.json",
-        ]:
+        ]
+        if refine_eyes:
+            handoff_files.append('eye_crease_applied.json')
+        for name in handoff_files:
             handoff[name] = ssh.upload(folder / name, remote_handoff / name)
         if (
             full_materials
@@ -472,6 +525,8 @@ def main():
             "completed": utc(),
             "materials": material_report,
         }
+        if refine_eyes:
+            result['eye_crease'] = read(folder / 'geometry.json')['eye_crease']
         result["verification"] = json.loads(
             ssh.run(
                 [

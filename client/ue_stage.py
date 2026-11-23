@@ -73,7 +73,7 @@ def wait(remote, expression, seconds, message):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("geometry", "diffuse", "appearance_catalog", "appearance_palette", "body_inputs"))
+    p.add_argument("stage", choices=("geometry_first", "geometry_second", "geometry", "diffuse", "appearance_catalog", "appearance_palette", "body_inputs"))
     p.add_argument("--job", required=True)
     args = p.parse_args()
     output = Path(args.job).resolve()
@@ -82,6 +82,9 @@ def main():
     with lock(ROOT / ".local/ue.lock",timeout=ue.get('stage_timeout',1800)):
         project = prepare_worker(ue)
         worker_content = project.parent / "Content"
+        if args.stage in ("geometry_first", "geometry_second"):
+            from eye_crease_stages import prepare
+            cfg = prepare(args.stage, output, cfg, worker_content)
         if args.stage == "geometry":
             # Only this generated run's scratch packages; never the target project.
             owned = within(worker_content / cfg["asset_directory"].removeprefix("/Game/"), worker_content)
@@ -141,6 +144,9 @@ def main():
                         run_source(remote,f"appearance_catalog.pattern({index})")
                         time.sleep(1)
                         run_source(remote,f"portrait_runtime.capture_image('Iris{index:03d}')")
+                elif args.stage in ("geometry_first", "geometry_second"):
+                    from eye_crease_stages import execute
+                    execute(args.stage, remote, output, cfg, worker_content, wait)
                 elif args.stage == "geometry":
                     run_source(remote, "creation_runtime.import_assets()\ncreation_runtime.setup_scan_capture()")
                     wait(remote, "json.loads(unreal.IdentityPythonLibrary.get_texture_streaming_status([creation_runtime.asset('T_ScanAlbedo')]))['ready']",

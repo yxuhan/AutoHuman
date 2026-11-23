@@ -200,6 +200,9 @@ def verify(job):
         "reflectance_complete": stages.get("reflectance", {}).get("status")
         == "succeeded",
     }
+    if request.get('eye_crease'):
+        from autohuman.crease_contract import verify_second_handoff
+        report['eye_crease'] = verify_second_handoff(job, aligned)
     write(job / "verification.json", report)
     return report
 

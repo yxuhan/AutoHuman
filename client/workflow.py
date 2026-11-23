@@ -7,6 +7,7 @@ import time
 import zipfile
 
 from common import ROOT, read, sha, within
+from eye_crease_contract import first_geometry_ready, second_geometry_matches
 
 
 def log(message):
@@ -78,7 +79,7 @@ def restore_geometry(folder, remote_state, ssh):
     saved = remote_state.get("client_geometry")
     if not saved:
         return False
-    for name in ("geometry.json", "geometry_assets.json", "metahuman_face.obj", "identity_alignment.json"):
+    for name in ("geometry.json", "geometry_assets.json", "metahuman_face.obj", "identity_alignment.json", "identity_solve.json"):
         ssh.download(saved[name], folder / name)
     bundle = ssh.download(saved["geometry_assets.zip"], folder / "geometry_assets.zip")
     content = ROOT / ".local/ue_worker/Content"
@@ -109,6 +110,11 @@ def publish(folder, cfg):
     files = io.publish(str(project), manifest, folder)
     # Independent process reads disk, not the preview's Python memory.
     reloaded = io.inspect_project(str(project), [character], folder)
+    if 'eye_crease' in (geometry := read(folder / 'geometry.json')):
+        actual = reloaded['characters'][character].get('eye_crease_validation', {})
+        if not actual.get('passed') or any(actual.get(key) != geometry['eye_crease'][key]
+                    for key in ('reference_sha256','annotation_sha256','second_mesh_sha256')):
+            raise RuntimeError('Published character differs from verified second solve')
     if not reloaded.get("passed"):
         raise RuntimeError("Target-project independent reload failed")
     # An open editor discovers the new packages without a restart. This step

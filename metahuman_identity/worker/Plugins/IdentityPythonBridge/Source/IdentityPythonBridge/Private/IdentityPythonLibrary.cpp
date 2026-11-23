@@ -1,3 +1,4 @@
+#include "IdentityPythonLibrary.h"
 #include "StaticMeshAttributes.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
@@ -6,7 +7,6 @@
 #include "AssetCompilingManager.h"
 #include "Materials/MaterialInstance.h"
 #include "MaterialShaderPrecompileMode.h"
-#include "IdentityPythonLibrary.h"
 #include "LandmarkConfigIdentityHelper.h"
 #include "MetaHumanIdentityPose.h"
 #include "MetaHumanIdentityParts.h"
@@ -537,5 +537,49 @@ FString UIdentityPythonLibrary::GetFrameContoursJson(UMetaHumanIdentityPromotedF
     Result->SetObjectField(TEXT("curves"), Curves);
     FString Json;
     FJsonSerializer::Serialize(Result, TJsonWriterFactory<>::Create(&Json));
+    return Json;
+}
+
+bool UIdentityPythonLibrary::SetEyeCrease(UMetaHumanIdentityPromotedFrame* Frame, bool bLeft, const TArray<FVector2D>& Points)
+{
+    if (!Frame || !Frame->ContourData || Points.Num() < 3) return false;
+    const FIntPoint Size = GetTrackerImageSize();
+    for (const auto& P : Points)
+        if (P.ContainsNaN() || P.X < 0 || P.X >= Size.X || P.Y < 0 || P.Y >= Size.Y) return false;
+    const FString Name = bLeft ? TEXT("crv_eyecrease_l") : TEXT("crv_eyecrease_r");
+    auto& Contours = Frame->ContourData->FrameTrackingContourData.TrackingContours;
+    auto* Curve = Contours.Find(Name);
+    auto* Start = Contours.Find(Name + TEXT("_start"));
+    auto* End = Contours.Find(Name + TEXT("_end"));
+    if (!Curve || !Start || !End) return false;
+
+    Frame->Modify();
+    Frame->ContourData->Modify();
+    Curve->DensePoints = Points;
+    Curve->State.bActive = Curve->State.bVisible = true;
+    Start->DensePoints = {Points[0]};
+    End->DensePoints = {Points.Last()};
+    Start->State.bActive = Start->State.bVisible = true;
+    End->State.bActive = End->State.bVisible = true;
+    for (auto* Entry : {Curve, Start, End}) Entry->DensePointsConfidence.Reset();
+    Frame->ContourData->ManuallyModifiedCurves.Add(Name);
+    return true;
+}
+
+FString UIdentityPythonLibrary::GetEyeLandmarkVertexIdsJson()
+{
+    FLandmarkConfigIdentityHelper Config;
+    const auto Defs = Config.GetMarkerDefs();
+    TSharedRef<FJsonObject> Curves = MakeShared<FJsonObject>();
+    if (Defs.IsValid()) for (const FMarkerCurveDef& Def : Defs->CurveDefs)
+    {
+        if (!(Def.Name == TEXT("crv_eyelid_upper_l") || Def.Name == TEXT("crv_eyelid_upper_r") ||
+              Def.Name == TEXT("crv_eyecrease_l") || Def.Name == TEXT("crv_eyecrease_r"))) continue;
+        TArray<TSharedPtr<FJsonValue>> IDs;
+        for (int32 ID : Def.VertexIDs) IDs.Add(MakeShared<FJsonValueNumber>(ID));
+        Curves->SetArrayField(Def.Name, IDs);
+    }
+    FString Json;
+    FJsonSerializer::Serialize(Curves, TJsonWriterFactory<>::Create(&Json));
     return Json;
 }

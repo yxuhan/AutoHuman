@@ -61,6 +61,10 @@ def describe(asset_paths, validate_contract=True):
                             raise RuntimeError("Saved sculpt changed Groom material parameters")
                 if contract["stage"] == "create" and actual["selections"].get("Hair"):
                     raise RuntimeError("Saved base character contains Hair")
+            crease = unreal.EditorAssetLibrary.get_metadata_tag(obj, 'AutoHumanEyeCreaseV1')
+            if crease and validate_contract:
+                crease = json.loads(crease)
+                actual['eye_crease_validation'] = {**common.verify_face_geometry(obj, subsystem, crease.pop('face_geometry')), **crease}
             characters[path] = {**actual, "contract": contract, "validated": True,
                                 "contract_checked": bool(contract and validate_contract)}
         elif isinstance(obj, unreal.MetaHumanIdentity):

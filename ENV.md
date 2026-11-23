@@ -196,16 +196,17 @@ hf download Qwen/Qwen3.5-9B \
   --local-dir models/Qwen3.5-9B
 ```
 
-### 4.5 AutoHuman Material Models
+### 4.5 AutoHuman Models
 
 ```bash
 hf download yxuhan76/AutoHuman \
   models/metahuman_diffusion/best_ema.pth \
-  --revision cb4cb4f31273ca097e06cd31f3832d0653ea8621 \
   --local-dir .
 hf download yxuhan76/AutoHuman \
   models/metahuman_rcan/model_best.pt \
-  --revision cb4cb4f31273ca097e06cd31f3832d0653ea8621 \
+  --local-dir .
+hf download yxuhan76/AutoHuman \
+  models/eye_crease/best.pt \
   --local-dir .
 ```
 

@@ -32,6 +32,13 @@ public:
     UFUNCTION(BlueprintCallable, Category="Identity|Python")
     static FString GetFrameContoursJson(UMetaHumanIdentityPromotedFrame* Frame);
 
+    UFUNCTION(BlueprintCallable, Category="MetaHuman|Tracking")
+    static bool SetEyeCrease(UMetaHumanIdentityPromotedFrame* Frame, bool bLeft, const TArray<FVector2D>& Points);
+
+    // Ordered template vertex IDs for projecting the actual solved neutral pose.
+    UFUNCTION(BlueprintCallable, Category="Identity|Python")
+    static FString GetEyeLandmarkVertexIdsJson();
+
     // Python exposes residency requests, but not actual resident mip counts.
     UFUNCTION(BlueprintCallable, Category="Rendering|Python")
     static FString GetTextureStreamingStatus(const TArray<UTexture2D*>& Textures);
