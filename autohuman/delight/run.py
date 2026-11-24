@@ -21,7 +21,7 @@ def delight_views(job, output, server, device, log):
     edited.mkdir()
     work = reconstruction_workspace(job)
     request = read(job / "request.json")
-    use_bald = request["settings"].get("bald_edit", True)
+    use_bald = request["settings"].get("bald_edit", False)
     bald = work / "bald_views/edited"
     if use_bald and not (bald / "complete").is_file():
         bald = edit_views(source, work)

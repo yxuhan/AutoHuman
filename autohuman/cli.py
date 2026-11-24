@@ -32,8 +32,7 @@ def message(text):
 
 def effective_settings(path, bald=False):
     settings = read(path)
-    if bald:
-        settings["bald_edit"] = True
+    settings["bald_edit"] = bald
     return settings
 
 
@@ -165,7 +164,7 @@ def main():
     p.add_argument('--eye-crease', action='store_true',
                    help='Refine the first Identity solve with automatically detected upper eye creases')
     p.add_argument('--bald', action='store_true',
-                   help='Enable Qwen hair removal for calibrated views')
+                   help='Enable Qwen hair removal for calibrated views (disabled by default)')
     p.add_argument("--status", action="store_true")
     p.add_argument(
         "--compare-only",

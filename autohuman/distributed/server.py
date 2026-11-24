@@ -47,7 +47,7 @@ class Preparation:
         self.env["TORCH_HOME"] = self.cfg["paths"]["stfr_torch_home"]
         from autohuman.shared import qwen_environment
 
-        if self.options.get("bald_edit", True) and not self.request.get("masks_only"):
+        if self.options.get("bald_edit", False) and not self.request.get("masks_only"):
             self.env.update(qwen_environment(self.cfg))
         self.env["PATH"] = (
             str(Path(self.py).parent) + os.pathsep + self.env.get("PATH", "")
@@ -327,7 +327,7 @@ class Preparation:
                 "--data-root",
                 work,
             ]
-            if not settings.get("bald_edit", True):
+            if not settings.get("bald_edit", False):
                 command.append("--no-bald-edit")
             self.stage(mode, command, [work / ".autohuman" / mode / "complete.json"])
         source = work

@@ -21,7 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "configs/default.yaml")
     parser.add_argument(
-        "--settings", type=Path, default=ROOT / "autohuman/settings.json"
+        "--bald", action="store_true", help="Check optional Qwen hair removal dependencies"
     )
     args = parser.parse_args()
     import yaml
@@ -83,7 +83,7 @@ def main():
     for key, imports in PROBES.items():
         cwd = ROOT / "external/RealDenseFace" if key == "realdenseface_python" else ROOT
         check(key, lambda: probe(paths[key], imports, cwd))
-    if json.loads(args.settings.read_text()).get("bald_edit", True):
+    if args.bald:
         qwen = cfg["qwen_image"]
         imports = "import torch; from diffusers import QwenImage21Pipeline"
         if qwen.get("acceleration", "int8") == "int8":

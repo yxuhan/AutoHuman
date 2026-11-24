@@ -8,6 +8,5 @@
   "hair_dilation_pixels": 1,
   "mask_version": 3,
   "max_faces": 120000,
-  "frontal_visible_geometry_only": true,
-  "bald_edit": true
+  "frontal_visible_geometry_only": true
 }

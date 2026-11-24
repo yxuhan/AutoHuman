@@ -7,6 +7,17 @@ from autohuman.shared import qwen_environment, server_settings, sha, video_candi
 
 
 class RequestTests(unittest.TestCase):
+    def test_default_settings_leave_feature_flags_to_cli(self):
+        import json
+
+        settings = Path(__file__).resolve().parents[1] / "autohuman/settings.json"
+        saved = json.loads(settings.read_text())
+        self.assertNotIn("bald_edit", saved)
+        self.assertNotIn("eye_crease", saved)
+        self.assertFalse(effective_settings(settings)["bald_edit"])
+        self.assertTrue(effective_settings(settings, bald=True)["bald_edit"])
+        self.assertEqual(json.loads(settings.read_text()), saved)
+
     def test_bald_flag_overrides_settings_without_changing_other_values(self):
         with tempfile.TemporaryDirectory() as tmp:
             settings = Path(tmp) / "settings.json"
@@ -28,13 +39,26 @@ class RequestTests(unittest.TestCase):
             self.assertEqual(saved, effective_settings(settings, bald=True))
             self.assertNotEqual(saved, effective_settings(settings))
 
-    def test_bald_flag_preserves_existing_enabled_setting(self):
+    def test_bald_requires_flag_even_with_enabled_setting(self):
         with tempfile.TemporaryDirectory() as tmp:
             settings = Path(tmp) / "settings.json"
             settings.write_text('{"bald_edit": true}')
 
+            self.assertFalse(effective_settings(settings)["bald_edit"])
+            self.assertTrue(effective_settings(settings, bald=True)["bald_edit"])
+            self.assertEqual(settings.read_text(), '{"bald_edit": true}')
+
+    def test_bald_defaults_to_disabled_when_setting_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp) / "settings.json"
+            settings.write_text('{"iterations": 12}')
+
             self.assertEqual(
-                effective_settings(settings), effective_settings(settings, bald=True)
+                effective_settings(settings), {"iterations": 12, "bald_edit": False}
+            )
+            self.assertEqual(
+                effective_settings(settings, bald=True),
+                {"iterations": 12, "bald_edit": True},
             )
 
     def test_int8_is_default_but_bf16_is_supported(self):

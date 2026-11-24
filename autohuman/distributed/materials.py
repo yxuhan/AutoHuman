@@ -36,7 +36,7 @@ def run(job, state, delight_only):
     from autohuman.texture_completion.run import complete_atlas
 
     server = server_settings(request)
-    if request["settings"].get("bald_edit", True):
+    if request["settings"].get("bald_edit", False):
         os.environ.update(qwen_environment(server))
     aligned = read(alignment_directory(job) / 'solved_alignment.json')
     if request.get('eye_crease'):
