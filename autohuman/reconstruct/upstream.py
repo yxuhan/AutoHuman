@@ -1,6 +1,7 @@
 """Run selected public STFR plans without importing ICT/Wrap stages."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -55,7 +56,7 @@ def main():
         'canonical':['registration/run_registration.py']}
     steps=[]
     for script in scripts[a.mode]:
-        argv=[sys.executable,str(stfr/script),'--data_root',str(a.data_root),'--device','0','--plan_json']
+        argv=[sys.executable,str(stfr/script),'--data_root',str(a.data_root),'--device',os.environ.get('CUDA_VISIBLE_DEVICES', '0'),'--plan_json']
         if script.startswith('extraction/'):
             argv+=['--video_path',a.video,'--num_frame','80','--max_image_size','960']
         result=subprocess.run(argv,cwd=stfr,text=True,capture_output=True,check=True)

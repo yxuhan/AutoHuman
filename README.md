@@ -5,5 +5,6 @@
   --name Subject01 `
   --video 'D:\Videos\subject.mov' `
   --bald `
-  --eye-crease
+  --eye-crease `
+  --device 0
 ```

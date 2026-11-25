@@ -54,7 +54,7 @@ def build_texture(job, output, views, server, device, log):
             "--variant",
             "",
             "--device",
-            "0",
+            str(device),
         ],
     ]
     for command in commands:
