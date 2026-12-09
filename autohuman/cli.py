@@ -187,7 +187,17 @@ def main():
         action="store_true",
         help="Fit every frame and export mask diagnostics; skip reconstruction and UE",
     )
+    p.add_argument('--mesh-resolution',help='TSDF mesh resolution: auto or integer >=64; overrides settings')
+    p.add_argument('--mesh-target-mb',type=float,help='Auto mesh PLY target in decimal MB (default 5)')
     a = p.parse_args()
+    if a.mesh_resolution is not None and a.mesh_resolution != 'auto':
+        try:
+            a.mesh_resolution=int(a.mesh_resolution)
+            if a.mesh_resolution<64:raise ValueError()
+        except ValueError:p.error('--mesh-resolution must be auto or an integer >=64')
+    if a.mesh_target_mb is not None:
+        import math
+        if not math.isfinite(a.mesh_target_mb) or a.mesh_target_mb<=0:p.error('--mesh-target-mb must be finite and positive')
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,55}", a.name):
         p.error(
             "Use a name starting with a letter and at most 56 letters/digits/underscores"
@@ -248,6 +258,8 @@ def main():
             ssh.upload(folder / "result.json", remote / "result.json")
             return
         settings = effective_settings(a.settings, a.bald)
+        if a.mesh_resolution is not None:settings['mesh_resolution']=a.mesh_resolution
+        if a.mesh_target_mb is not None:settings['mesh_target_mb']=a.mesh_target_mb
         if (folder / "local_config.json").exists() and read(
             folder / "local_config.json"
         ) != cfg:

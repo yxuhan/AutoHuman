@@ -78,7 +78,7 @@ def main():
         'raw_to_canonical_matrix':frame.tolist(),'canonical_to_source_obj_matrix':matrix.tolist(),
         'source_obj_to_raw_matrix':np.linalg.inv(matrix@frame).tolist(),
         'orthographic':{'resolution':settings['render_resolution'],'half_extent':settings['ortho_half_extent'],'camera':'canonical +Z to -Z; +X right; +Y up','per_pixel_volume_queries':True},
-        'size_control':{'export_resolution':settings['mesh_resolution'],'max_obj_bytes':settings['max_obj_bytes'],'attempts':attempts},
+        'size_control':{'export_resolution':(read(a.mesh.parent/'mesh_budget.json')['selected']['resolution'] if settings['mesh_resolution']=='auto' else settings['mesh_resolution']),'max_obj_bytes':settings['max_obj_bytes'],'attempts':attempts},
         'raw_vertices':len(raw_vertices),'raw_faces':len(faces),'visible_faces':len(visible),'input_vertices':len(patch.vertices),'input_faces':len(patch.triangles),
         'appearance_type':'observed volume RGB, not reflectance'}
     write(out/'manifest.json',report);print('SCAN_READY',len(patch.vertices),len(patch.triangles),size,flush=True)
