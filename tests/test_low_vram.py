@@ -56,6 +56,18 @@ class ProfileTests(unittest.TestCase):
         factory.assert_called_once_with(Path("model"), dtype="bf16", local_files_only=True)
         offload.assert_called_once_with(pipe, "cuda:0")
 
+    def test_bald_wrapper_forwards_nested_texture_separator_unchanged(self):
+        from autohuman.reconstruct.bald_views import parse_args
+        for low_vram in (False, True):
+            command = ["python", "-u", "train.py", "--img_root", "image path", "--mask_root", "mask path"]
+            if low_vram:
+                command = list(map(str, texture_command(command, "volume")))
+            args = parse_args(["--workspace", "work path", "--command", *command])
+            self.assertEqual(args.workspace, Path("work path"))
+            self.assertEqual(args.command, command)
+        with self.assertRaises(SystemExit):
+            parse_args(["--workspace", "work path", "--command"])
+
     def test_bald_child_uses_saved_environment_even_with_int8_default(self):
         from autohuman.reconstruct.qwen_edit import parse_args
         with tempfile.TemporaryDirectory() as tmp:

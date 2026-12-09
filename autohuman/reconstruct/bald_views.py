@@ -9,11 +9,23 @@ import sys
 from PIL import Image, ImageChops
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", required=True, type=Path)
-    parser.add_argument("--command", nargs=argparse.REMAINDER, required=True)
-    args = parser.parse_args()
+    parser.add_argument("--command", nargs=argparse.REMAINDER)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # argparse treats a nested '--' as our own option terminator even with
+    # REMAINDER. Split at the wrapper boundary before parsing the child argv.
+    boundary = argv.index("--command") if "--command" in argv else len(argv)
+    args = parser.parse_args(argv[:boundary])
+    args.command = argv[boundary + 1:]
+    if not args.command:
+        parser.error("--command requires a child command")
+    return args
+
+
+def main():
+    args = parse_args()
     work = args.workspace
     edited = edit_views(work, work)
     names = view_names(work)
