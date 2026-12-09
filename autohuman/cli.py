@@ -30,9 +30,14 @@ def message(text):
     print(time.strftime("[%H:%M:%S] ") + text, flush=True)
 
 
-def effective_settings(path, bald=False):
+def effective_settings(path, bald=False, low_vram=False):
+    from autohuman.low_vram import request_settings
+
     settings = read(path)
     settings["bald_edit"] = bald
+    settings.pop("low_vram", None)
+    settings.pop("low_vram_profile", None)
+    settings.update(request_settings(low_vram))
     return settings
 
 
@@ -165,6 +170,8 @@ def main():
                    help='Refine the first Identity solve with automatically detected upper eye creases')
     p.add_argument('--bald', action='store_true',
                    help='Enable Qwen hair removal for calibrated views (disabled by default)')
+    p.add_argument('--low-vram', action='store_true',
+                   help='Enable faithful CPU offload, WildCap checkpointing and texture gradient accumulation')
     p.add_argument("--status", action="store_true")
     p.add_argument(
         "--compare-only",
@@ -257,7 +264,9 @@ def main():
             write(folder / "result.json", result)
             ssh.upload(folder / "result.json", remote / "result.json")
             return
-        settings = effective_settings(a.settings, a.bald)
+        settings = effective_settings(a.settings, a.bald, a.low_vram)
+        if a.low_vram:
+            message('Low VRAM: faithful BF16 CPU offload, FP32 prior checkpointing, texture gradient accumulation')
         if a.mesh_resolution is not None:settings['mesh_resolution']=a.mesh_resolution
         if a.mesh_target_mb is not None:settings['mesh_target_mb']=a.mesh_target_mb
         if (folder / "local_config.json").exists() and read(

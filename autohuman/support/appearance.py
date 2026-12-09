@@ -14,6 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from autohuman.shared import write as write_json
+from autohuman.low_vram import requested, appearance_placement
 
 
 def sha(path):
@@ -99,12 +100,12 @@ No free RGB, UV numbers, extra fields or markdown. If both iris colors appear th
 '''
 
 
-def infer(model_path,photos,prompt,output,catalog):
+def infer(model_path,photos,prompt,output,catalog,low_vram=False):
     import torch
     from transformers import AutoProcessor, Qwen3_5ForConditionalGeneration
     processor=AutoProcessor.from_pretrained(model_path,local_files_only=True)
     model=Qwen3_5ForConditionalGeneration.from_pretrained(model_path,dtype=torch.bfloat16,
-        device_map={'':'cuda:0'},attn_implementation='sdpa',local_files_only=True).eval()
+        **appearance_placement(low_vram),attn_implementation='sdpa',local_files_only=True).eval()
     def generate(messages,limit):
         inputs=processor.apply_chat_template(messages,tokenize=True,add_generation_prompt=True,
             enable_thinking=False,return_dict=True,return_tensors='pt').to(model.device)
@@ -175,7 +176,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--images',nargs='+',required=True,help='Calibrated photographs of the same person')
     p.add_argument('--output',required=True);p.add_argument('--config',required=True)
+    p.add_argument('--low-vram',action='store_true',default=requested())
     args=p.parse_args();cfg=yaml.safe_load(Path(args.config).read_text());settings=cfg['appearance']
+    low_vram=args.low_vram or settings.get('low_vram',False)
     os.environ['CUDA_VISIBLE_DEVICES']=str(settings.get('device','0'))
     out=Path(args.output).resolve();out.mkdir(parents=True,exist_ok=False)
     catalog_root=ROOT/settings['catalog'];catalog_path=catalog_root/'catalog.json';catalog=json.loads(catalog_path.read_text())
@@ -194,7 +197,7 @@ def main():
     lock_root=ROOT/'.tools';lock_root.mkdir(exist_ok=True)
     with (lock_root/('vlm_gpu_'+str(settings.get('device','0'))+'.lock')).open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        answer,model,skin,refinement=infer(settings['model'],[out/(v['role']+'.png') for v in refs],prompt,out,catalog)
+        answer,model,skin,refinement=infer(settings['model'],[out/(v['role']+'.png') for v in refs],prompt,out,catalog,low_vram=low_vram)
     validate(answer,{**catalog,'skin':refinement['fine_candidates']})
     colors={x['id']:x for x in catalog['iris_colors']}
     iris={'status':'predicted' if answer['iris_observable'] else 'unobservable_keep_engine_default',
@@ -211,7 +214,7 @@ def main():
         'skin_search':{'source':'UE GetSkinTone native continuous picker','export_resolution':[256,256],
                        'method':'8x8 coarse regions then 8x8 native samples within chosen region',
                        'effective_choices':4096,'free_rgb_or_uv':False},
-        'generation':{'dtype':'bfloat16','do_sample':False,'enable_thinking':False,'attention':'sdpa'},
+        'generation':{'dtype':'bfloat16','do_sample':False,'enable_thinking':False,'attention':'sdpa','low_vram':low_vram},
         'input_images':{p.name:sha(p) for p in [out/(v['role']+'.png') for v in refs]+[
             out/'skin.png',out/'iris_colors.png',out/'iris_patterns.png',out/'skin_full_palette.png',out/'skin_fine.png']}})
     print(json.dumps({'skin':skin,'iris':iris}),flush=True)

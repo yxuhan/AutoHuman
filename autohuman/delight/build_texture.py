@@ -10,6 +10,7 @@ from PIL import Image
 
 from autohuman.shared import alignment_directory
 from autohuman.shared import ROOT, artifact, read, reconstruction_workspace, sha, write
+from autohuman.low_vram import texture_command
 
 
 def build_texture(job, output, views, server, device, log):
@@ -57,6 +58,9 @@ def build_texture(job, output, views, server, device, log):
             str(device),
         ],
     ]
+    low_vram = read(job / "request.json")["settings"].get("low_vram", False)
+    if low_vram:
+        commands[-1] = texture_command(commands[-1], "uv")
     for command in commands:
         subprocess.run(
             list(map(str, command)), env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=3600
@@ -70,5 +74,6 @@ def build_texture(job, output, views, server, device, log):
             "view_count": len(frames),
             "input_views": artifact(views / "manifest.json"),
             "content": "OpenDelight RGB on the solved MetaHuman UV0",
+            "low_vram": low_vram,
         },
     )

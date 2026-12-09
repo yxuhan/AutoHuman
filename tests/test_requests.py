@@ -74,6 +74,30 @@ class RequestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mode(acceleration="automatic")
 
+    def test_low_vram_is_opt_in_and_bound_to_saved_request(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp) / "settings.json"
+            settings.write_text('{"iterations": 12}')
+            standard = effective_settings(settings)
+            low = effective_settings(settings, low_vram=True)
+            self.assertNotIn("low_vram", standard)
+            self.assertTrue(low["low_vram"])
+            self.assertEqual(low["low_vram_profile"], "faithful-v1")
+            self.assertFalse(low["bald_edit"])
+            self.assertNotEqual(standard, low)
+            self.assertEqual(low, effective_settings(settings, low_vram=True))
+            self.assertEqual(settings.read_text(), '{"iterations": 12}')
+
+    def test_low_vram_forces_unquantized_bald_without_changing_server_config(self):
+        server = {"qwen_image": {"model": "models/qwen-test", "python": "/opt/bin/python", "acceleration": "int8"}}
+        low = qwen_environment(server, low_vram=True)
+        self.assertEqual(low["QWEN_IMAGE_ACCELERATION"], "bf16")
+        self.assertEqual(low["AUTOHUMAN_LOW_VRAM"], "1")
+        normal = qwen_environment(server)
+        self.assertEqual(normal["QWEN_IMAGE_ACCELERATION"], "int8")
+        self.assertEqual(normal["AUTOHUMAN_LOW_VRAM"], "0")
+        self.assertEqual(server["qwen_image"]["acceleration"], "int8")
+
     def test_changed_server_settings_cannot_reuse_cached_stages(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / "server.yaml"

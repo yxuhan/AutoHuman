@@ -12,6 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from autohuman.shared import read, sha, write
+from autohuman.low_vram import requested, checkpoint_prior
 
 
 def cli():
@@ -30,6 +31,8 @@ def cli():
     p.add_argument("--light_res", type=int, default=96)
     p.add_argument("--vis_freq", type=int, default=100)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--low-vram", action="store_true", default=requested(),
+                   help="Checkpoint FP32 UNet blocks while retaining DPS input gradients")
     return p.parse_args()
 
 
@@ -81,7 +84,7 @@ def object_normals(mesh, box):
     ), visible
 
 
-def build_prior(cfg, box):
+def build_prior(cfg, box, low_vram=False):
     import k_diffusion as k
     import torch
     from autohuman.reflectance.coordinates import position_encoding, uv_grid
@@ -94,6 +97,9 @@ def build_prior(cfg, box):
     net.load_state_dict(
         torch.load(cfg["diffusion_weights"], map_location="cpu", weights_only=True)["model_ema"], strict=True
     )
+    if low_vram:
+        blocks = checkpoint_prior(net)
+        print(f"Low VRAM: FP32 prior checkpointing on {blocks} UNet blocks", flush=True)
     prior = k.layers.Denoiser(net.cuda(), data_channel=6, sigma_data=conf["sigma_data"])
     x0, y0, x1, y1 = box
     coords = position_encoding(uv_grid(4 * y0, 4 * x0, y1 - y0, x1 - x0), spec["cond"]["pos_enc_freq"])
@@ -169,7 +175,7 @@ def fit(options):
     normal, covered = object_normals(cfg["mesh"], box)
     save_image((normal + 1) * 0.5, out / "object_normal.png")
     Image.fromarray(covered.astype("uint8") * 255).save(out / "object_normal_coverage.png")
-    prior, coords, model = build_prior(cfg, box)
+    prior, coords, model = build_prior(cfg, box, getattr(options, "low_vram", False))
     sigmas = k.sampling.get_sigmas_karras(
         options.dps_steps, model["sigma_min"], model["sigma_max"], rho=7.0, device=target.device
     )[-options.init_add_noise_step :]
@@ -268,6 +274,7 @@ def fit(options):
             "loss_mask": "effective_mask_crop.png",
             "loss_exclusion_sha256": sha(cfg["loss_exclusion"]),
             "excluded_loss_texels": excluded,
+            "low_vram": getattr(options, "low_vram", False),
         },
     )
 

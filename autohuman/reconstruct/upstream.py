@@ -8,6 +8,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from autohuman.shared import ROOT,write
 from autohuman.reconstruct.colmap import colmap_command
+from autohuman.low_vram import requested, texture_command
 
 
 def selected(name,mode):
@@ -34,6 +35,7 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--mode',choices=['preprocess','calibrate','refine','canonical'],required=True)
     p.add_argument('--data-root',required=True,type=Path);p.add_argument('--video');p.add_argument('--plan',action='store_true')
     p.add_argument('--no-bald-edit',action='store_true')
+    p.add_argument('--low-vram',action='store_true',default=requested())
     p.add_argument('--colmap-source',type=Path,help='Preprocessing directory with raw_frames and matting alpha in mask')
     a=p.parse_args()
     if a.colmap_source and a.mode!='calibrate':
@@ -72,6 +74,9 @@ def main():
                 selector=Path(__file__).with_name('select_calibrated_views.py').resolve()
                 item['command'][2]=str(selector)
                 item['code_inputs'].append(selector)
+            if item['name']=='refine.volume_texture' and a.low_vram:
+                item['command'] = texture_command(item['command'], 'volume')
+                item['code_inputs'].extend([ROOT/'autohuman/reconstruct/texture_train.py', ROOT/'autohuman/low_vram.py'])
             if item['name']=='refine.volume_texture' and not a.no_bald_edit:
                 wrapper = Path(__file__).with_name('bald_views.py').resolve()
                 item['command'] = [sys.executable, '-u', str(wrapper), '--workspace',

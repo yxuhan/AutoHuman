@@ -41,6 +41,8 @@ class Preparation:
         self.py = self.cfg["paths"]["stfr_python"]
         self.stfr = ROOT / "external/STFR"
         self.env = os.environ.copy()
+        from autohuman.low_vram import environment
+        self.env.update(environment(self.options.get("low_vram", False)))
         if self.cfg["paths"].get("colmap"):
             self.env["AUTOHUMAN_COLMAP"] = self.cfg["paths"]["colmap"]
         self.env["CUDA_VISIBLE_DEVICES"] = str(self.request["device"])
@@ -48,7 +50,7 @@ class Preparation:
         from autohuman.shared import qwen_environment
 
         if self.options.get("bald_edit", False) and not self.request.get("masks_only"):
-            self.env.update(qwen_environment(self.cfg))
+            self.env.update(qwen_environment(self.cfg, self.options.get("low_vram", False)))
         self.env["PATH"] = (
             str(Path(self.py).parent) + os.pathsep + self.env.get("PATH", "")
         )

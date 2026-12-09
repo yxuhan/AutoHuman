@@ -81,12 +81,17 @@ def server_settings(request):
     return resolve_config(yaml.safe_load(path.read_text(encoding="utf-8")), ROOT)
 
 
-def qwen_environment(server):
+def qwen_environment(server, low_vram=False):
+    from autohuman.low_vram import environment
+
     cfg = server["qwen_image"]
     mode = cfg.get("acceleration", "int8")
     if mode not in ("bf16", "int8"):
         raise ValueError("qwen_image.acceleration must be bf16 or int8")
+    if low_vram:
+        mode = "bf16"
     return {
+        **environment(low_vram),
         "QWEN_IMAGE_MODEL": str(ROOT / cfg["model"]),
         "QWEN_IMAGE_PYTHON": cfg["python"],
         "QWEN_IMAGE_ACCELERATION": mode,

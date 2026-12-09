@@ -4,8 +4,12 @@ import json
 import math
 import os
 import shutil
+import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from autohuman.low_vram import requested, offload_bald_pipeline
 
 
 DEFAULT_PROMPT = (
@@ -33,12 +37,15 @@ def pad_view(image, multiple, calculate_dimensions):
     raise ValueError(f"Cannot preserve conditioning resolution for padded size {pw}x{ph}")
 
 
-def load_pipeline(model, acceleration, device):
+def load_pipeline(model, acceleration, device, low_vram=False):
     import torch
     from diffusers import QwenImage21Pipeline
 
     kwargs = {"dtype": torch.bfloat16, "local_files_only": True}
-    if acceleration == "int8":
+    if low_vram:
+        pipe = QwenImage21Pipeline.from_pretrained(model, **kwargs)
+        offload_bald_pipeline(pipe, device)
+    elif acceleration == "int8":
         from transformers import BitsAndBytesConfig, Qwen3VLForConditionalGeneration
 
         # Only the multimodal conditioning encoder is quantized, not the denoiser.
@@ -69,6 +76,8 @@ def parse_args(argv=None):
     parser.add_argument("--steps", type=int, default=8, help="Turbo uses the schedule in its model_index.json")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--low-vram", action="store_true", default=requested(),
+                        help="Keep BF16 weights and VAE execution; offload text/transformer layers to CPU")
     args = parser.parse_args(argv)
     if not args.model or not (args.model / "model_index.json").is_file():
         parser.error("Set --model or QWEN_IMAGE_MODEL to a local Diffusers model directory")
@@ -78,6 +87,8 @@ def parse_args(argv=None):
         parser.error("One or more input files do not exist")
     if args.acceleration not in ("bf16", "int8"):
         parser.error("QWEN_IMAGE_ACCELERATION must be bf16 or int8")
+    if args.low_vram:
+        args.acceleration = "bf16"
     return args
 
 
@@ -90,9 +101,9 @@ def main(argv=None):
     out = args.out_dir
     out.mkdir(parents=True, exist_ok=False)
     load_started = time.monotonic()
-    pipe = load_pipeline(args.model, args.acceleration, args.device)
+    pipe = load_pipeline(args.model, args.acceleration, args.device, args.low_vram)
     multiple = pipe.vae_scale_factor * 2
-    manifest = dict(model=str(args.model), acceleration=args.acceleration, prompt=args.prompt,
+    manifest = dict(model=str(args.model), acceleration=args.acceleration, low_vram=args.low_vram, prompt=args.prompt,
                     requested_steps=args.steps, seed=args.seed, padding_multiple=multiple,
                     model_load_seconds=round(time.monotonic() - load_started, 2), images=[])
     for path in args.inputs:

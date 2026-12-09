@@ -33,6 +33,8 @@ def select_skin(job, output, views, texture, server, device, log):
             raise ValueError("Qwen reference frame changed: " + image["path"])
     cfg = {**server, "appearance": {**server["appearance"], "enabled": True, "device": str(device)}}
     cfg["appearance"]["model"] = str(ROOT / cfg["appearance"]["model"])
+    low_vram = read(job / "request.json")["settings"].get("low_vram", False)
+    cfg["appearance"]["low_vram"] = low_vram
     effective = output / "effective.yaml"
     effective.write_text(yaml.safe_dump(cfg), encoding="utf-8")
     python = cfg["paths"]["vlm_python"]
@@ -49,6 +51,8 @@ def select_skin(job, output, views, texture, server, device, log):
         *(image["path"] for image in photos),
     ]
     env = dict(os.environ, PATH=str(Path(python).parent) + os.pathsep + os.environ.get("PATH", ""))
+    if low_vram:
+        command.append("--low-vram")
     subprocess.run(
         list(map(str, command)), env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=1800
     )

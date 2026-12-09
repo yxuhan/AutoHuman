@@ -27,6 +27,9 @@ def run(job, state, delight_only):
     from autohuman.shared import qwen_environment
 
     request = read(job / "request.json")
+    from autohuman.low_vram import environment, PROFILE, release_cuda_cache
+    low_vram = request["settings"].get("low_vram", False)
+    os.environ.update(environment(low_vram))
     device = request["device"]
     os.environ["CUDA_VISIBLE_DEVICES"] = str(device)
     from autohuman.delight.build_texture import build_texture
@@ -37,7 +40,7 @@ def run(job, state, delight_only):
 
     server = server_settings(request)
     if request["settings"].get("bald_edit", False):
-        os.environ.update(qwen_environment(server))
+        os.environ.update(qwen_environment(server, low_vram))
     aligned = read(alignment_directory(job) / 'solved_alignment.json')
     if request.get('eye_crease'):
         from autohuman.crease_contract import verify_second_handoff
@@ -67,6 +70,8 @@ def run(job, state, delight_only):
         "files": {key: sha(settings[key]) for key in keys},
     }
     key = "delight_inputs" if delight_only else "inputs"
+    if low_vram:
+        inputs["low_vram_profile"] = PROFILE
     if key in state and state[key] != inputs:
         raise ValueError("Material inputs changed. Use a new job name.")
     state[key] = inputs
@@ -109,6 +114,8 @@ def run(job, state, delight_only):
         state.update(current_step=name)
         write_material_state(job, state)
         try:
+            if low_vram:
+                release_cuda_cache()
             with (
                 log.open("w", encoding="utf-8") as stream,
                 contextlib.redirect_stdout(stream),
@@ -133,6 +140,8 @@ def run(job, state, delight_only):
         return output
 
     def child(script, output, stream, arguments):
+        if low_vram and script == "wildcap.py":
+            arguments = [*arguments, "--low-vram"]
         cmd = [
             settings["python"],
             "-u",
