@@ -87,5 +87,29 @@ class QwenAPITests(unittest.TestCase):
             value=json.loads(run.call_args.kwargs['input'])
             self.assertEqual(value['env']['DASHSCOPE_API_KEY'],'dummy-secret')
 
+    def test_valid_json_with_null_visible_iris_pattern_gets_specific_feedback(self):
+        from autohuman.support.appearance import infer, PROMPT
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);image=root/'face.png';image.write_bytes(png())
+            catalog={'skin':[{'id':'S19','u':.01,'v':.01}], 'patterns':['Iris001'],
+                     'iris_colors':[{'id':'C05'}], 'skin_map':{'size':256,'rgb_srgb_uint8':[[100,80,60]]*65536}}
+            bad={'skin_id':'S19','iris_pattern':None,'iris_primary_id':'C05','iris_secondary_id':'C05',
+                 'iris_observable':True,'reason':'color visible but pattern unresolved'}
+            corrected={**bad,'iris_observable':False,'iris_primary_id':None,'iris_secondary_id':None}
+            calls=[]
+            replies=iter(['observation',json.dumps(bad),json.dumps(corrected),'{"skin_id":"F03"}'])
+            def generate(messages,limit):
+                calls.append(json.loads(json.dumps(messages)));return next(replies)
+            with mock.patch.dict(os.environ,{'DASHSCOPE_API_KEY':'dummy'}),mock.patch.object(api,'generate_text',side_effect=generate):
+                answer,_,_,_=infer('unused',[image],PROMPT,root,catalog,True)
+            self.assertFalse(answer['iris_observable'])
+            self.assertIsNone(answer['iris_pattern'])
+            self.assertIn('Invalid iris pattern',calls[2][-1]['content'])
+            self.assertIn('Iris001',calls[2][-1]['content'])
+            self.assertEqual(json.loads((root/'validation_errors.json').read_text()),['Invalid iris pattern'])
+            with mock.patch.dict(os.environ,{'DASHSCOPE_API_KEY':'dummy'}),mock.patch.object(api,'generate_text',side_effect=['observation',json.dumps(bad),json.dumps(bad)]):
+                with self.assertRaisesRegex(ValueError,'JSON/selection validation: Invalid iris pattern'):
+                    infer('unused',[image],PROMPT,root,catalog,True)
+
 
 if __name__=='__main__':unittest.main()

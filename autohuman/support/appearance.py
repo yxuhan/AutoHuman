@@ -106,6 +106,9 @@ def infer(model_path,photos,prompt,output,catalog,low_vram=False):
         api_key()
         model_id = VISION_MODEL
         generate = generate_text
+        prompt += ('\niris_observable=true requires ALL THREE iris choices to be valid catalogue IDs, '
+                   'including the pattern. If any required iris choice cannot be judged, including '
+                   'unresolved pattern structure, use false and null for ALL three. Never invent detail.')
     else:
         import torch
         from transformers import AutoProcessor, Qwen3_5ForConditionalGeneration
@@ -135,6 +138,7 @@ def infer(model_path,photos,prompt,output,catalog,low_vram=False):
         content.extend([{'type':'text','text':label},{'type':'image','image':str(path)}])
     content.append({'type':'text','text':prompt+'\nSource-only observation (before any candidates were shown): '+observation})
     messages=[{'role':'user','content':content}]
+    validation_errors=[]
     for attempt in range(2):
         response=generate(messages,700)
         (output/f'response_{attempt}.txt').write_text(response)
@@ -142,10 +146,19 @@ def infer(model_path,photos,prompt,output,catalog,low_vram=False):
             start,end=response.find('{'),response.rfind('}')+1
             value=json.loads(response[start:end]);validate(value,catalog)
             break
-        except (ValueError,TypeError):
+        except (ValueError,TypeError) as error:
+            validation_errors.append(str(error))
+            (output/'validation_errors.json').write_text(json.dumps(validation_errors,indent=2))
             messages.append({'role':'assistant','content':response})
-            messages.append({'role':'user','content':'Return only the requested JSON object. No reasoning or markdown.'})
-    else:raise ValueError('VLM failed to return valid JSON; see saved responses')
+            messages.append({'role':'user','content':
+                'Your previous response failed validation: '+str(error)+'. Correct this specific error. '
+                'Return only the requested JSON object with exactly the original fields. '
+                'iris_observable=true requires a pattern from '+json.dumps(catalog['patterns'])+
+                ' and both iris colors from '+json.dumps([c['id'] for c in catalog['iris_colors']])+'. '
+                'If any iris choice cannot be judged from visible evidence, set iris_observable=false '
+                'and iris_pattern, iris_primary_id and iris_secondary_id ALL to null. Never invent detail.'})
+    else:raise ValueError('VLM response failed JSON/selection validation: '+validation_errors[-1]+
+                         '; see saved responses and validation_errors.json')
     coarse=next(s for s in catalog['skin'] if s['id']==value['skin_id'])
     candidates=fine_skin_candidates(catalog,coarse);fine_skin_sheet(candidates,output)
     fine_prompt=('Refine ONLY the base skin tone using all supplied original reference face photographs of the same person. '
