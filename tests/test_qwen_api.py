@@ -17,6 +17,61 @@ def png(size=(32, 32)):
 
 
 class QwenAPITests(unittest.TestCase):
+    def test_base_url_defaults_to_beijing_and_validates_service_origins(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(api._base(), 'https://dashscope.aliyuncs.com')
+        self.assertEqual(api.normalize_base_url(' https://dashscope-intl.aliyuncs.com/ '),
+                         'https://dashscope-intl.aliyuncs.com')
+        for value in ('http://example.com', 'https://example.com/compatible-mode/v1',
+                      'https://user:secret@example.com', 'https://example.com?key=x',
+                      'https://example.com#fragment', 'https://example.com:bad', ''):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                api.normalize_base_url(value)
+
+    def test_cli_validates_base_url_before_connecting(self):
+        from autohuman import cli
+        with mock.patch.object(sys, 'argv', ['run.py', '--name', 'Example', '--low-vram',
+                                            '--qwen-api-key', 'dummy', '--qwen-base-url',
+                                            'https://example.com/compatible-mode/v1']), \
+                mock.patch.object(cli, 'SSH') as ssh, \
+                mock.patch('sys.stderr', new_callable=io.StringIO), \
+                self.assertRaises(SystemExit) as error:
+            cli.main()
+        self.assertEqual(error.exception.code, 2)
+        ssh.assert_not_called()
+        for key_option in ('--qwen-api-key', '--qwen_api_key'):
+            with mock.patch.object(sys, 'argv', ['run.py', '--name', 'Example', '--low-vram',
+                                                key_option, 'dummy', '--qwen-base-url',
+                                                'https://dashscope-intl.aliyuncs.com']), \
+                    mock.patch.object(cli, 'read', side_effect=RuntimeError('parsed OK')), \
+                    self.assertRaisesRegex(RuntimeError, 'parsed OK'):
+                cli.main()
+
+    def test_requests_use_selected_origin_for_both_api_routes(self):
+        environment = api.runtime_environment(' dummy ', 'https://dashscope-intl.aliyuncs.com/')
+        for route in ('/compatible-mode/v1/chat/completions',
+                      '/api/v1/services/aigc/multimodal-generation/generation'):
+            with mock.patch.dict(os.environ, environment), \
+                    mock.patch.object(api, 'urlopen', return_value=io.BytesIO(b'{"ok":true}')) as send:
+                api._post(route, {})
+                request = send.call_args.args[0]
+                self.assertEqual(request.full_url, 'https://dashscope-intl.aliyuncs.com' + route)
+                self.assertEqual(request.get_header('Authorization'), 'Bearer dummy')
+
+    def test_bald_cache_does_not_cross_regions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); image = root / 'face.png'; image.write_bytes(png())
+            result = {'output': {'choices': [{'message': {'content': [{'image': 'https://images.example/output'}]}}]}}
+            with mock.patch.object(api, '_post', return_value=result) as post, \
+                    mock.patch.object(api, '_download_image', return_value=png()):
+                with mock.patch.dict(os.environ, {'DASHSCOPE_BASE_URL': api.DEFAULT_BASE_URL}):
+                    beijing = api.edit_image(image, 'bald', 42, root / 'cache')
+                with mock.patch.dict(os.environ, {'DASHSCOPE_BASE_URL': 'https://dashscope-intl.aliyuncs.com'}):
+                    singapore = api.edit_image(image, 'bald', 42, root / 'cache')
+                    self.assertEqual(api.edit_image(image, 'bald', 42, root / 'cache'), singapore)
+                self.assertNotEqual(beijing, singapore)
+                self.assertEqual(post.call_count, 2)
+
     def test_bald_cache_is_bound_to_request_and_rejects_bad_dimensions(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp);image = root/'face.png';image.write_bytes(png())
@@ -82,10 +137,12 @@ class QwenAPITests(unittest.TestCase):
         ssh=SSH({'ssh':['ssh','example'],'repo':'/tmp/project','python':'/usr/bin/python3'})
         result=mock.Mock(returncode=0,stdout=b'{"ok":true}')
         with mock.patch('transport.subprocess.run',return_value=result) as run:
-            self.assertEqual(ssh.run_with_env(['/usr/bin/python3','start'],{'DASHSCOPE_API_KEY':'dummy-secret'}),'{"ok":true}')
+            environment = api.runtime_environment('dummy-secret', 'https://dashscope-intl.aliyuncs.com')
+            self.assertEqual(ssh.run_with_env(['/usr/bin/python3','start'], environment),'{"ok":true}')
             self.assertNotIn('dummy-secret',str(run.call_args.args[0]))
             value=json.loads(run.call_args.kwargs['input'])
             self.assertEqual(value['env']['DASHSCOPE_API_KEY'],'dummy-secret')
+            self.assertEqual(value['env']['DASHSCOPE_BASE_URL'], 'https://dashscope-intl.aliyuncs.com')
 
     def test_valid_json_with_null_visible_iris_pattern_gets_specific_feedback(self):
         from autohuman.support.appearance import infer, PROMPT

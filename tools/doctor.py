@@ -23,12 +23,16 @@ def main():
     parser.add_argument(
         "--bald", action="store_true", help="Check optional Qwen hair removal dependencies"
     )
+    parser.add_argument('--low-vram', action='store_true',
+                        help='Check the API profile without local Qwen models or dependencies')
     args = parser.parse_args()
     import yaml
 
     sys.path.insert(0, str(ROOT))
     from autohuman.conda_env import resolve_config
-    cfg = resolve_config(yaml.safe_load(args.config.read_text()), ROOT)
+    from autohuman.shared import server_config_path
+    cfg = resolve_config(yaml.safe_load(server_config_path(args.config).read_text()), ROOT,
+                         low_vram=args.low_vram)
     paths = cfg["paths"]
     errors = []
 
@@ -81,9 +85,11 @@ def main():
         )
 
     for key, imports in PROBES.items():
+        if args.low_vram and key == 'vlm_python':
+            continue
         cwd = ROOT / "external/RealDenseFace" if key == "realdenseface_python" else ROOT
         check(key, lambda: probe(paths[key], imports, cwd))
-    if args.bald:
+    if args.bald and not args.low_vram:
         qwen = cfg["qwen_image"]
         imports = "import torch; from diffusers import QwenImage21Pipeline"
         if qwen.get("acceleration", "int8") == "int8":

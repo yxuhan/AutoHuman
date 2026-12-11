@@ -13,7 +13,7 @@ __pycache__/
 /models/
 /runs/
 configs/local.json
-configs/default.yaml
+configs/server.local.yaml
 *.pt
 *.pth
 *.safetensors

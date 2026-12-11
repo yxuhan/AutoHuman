@@ -25,10 +25,13 @@ def python_for(name):
     return str(matches[0])
 
 
-def resolve_config(cfg, root):
+def resolve_config(cfg, root, low_vram=False):
     if 'conda_envs' not in cfg:
         return cfg
-    envs = {k: python_for(v) for k, v in cfg['conda_envs'].items()}
+    names = dict(cfg['conda_envs'])
+    if low_vram:
+        names['qwen'] = names['geo']
+    envs = {k: python_for(v) for k, v in names.items()}
     paths = dict(cfg.get('paths', {}))
     for stage, profile in [('stfr','geo'), ('opendelight','geo'), ('reflectance','geo'),
                            ('realdenseface','rdf'), ('vlm','qwen')]:

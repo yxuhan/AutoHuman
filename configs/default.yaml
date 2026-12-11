@@ -1,0 +1,31 @@
+conda_envs:
+  geo: autohuman-geo
+  rdf: autohuman-rdf
+  qwen: autohuman-qwen
+torch_home: models/torch
+paths:
+  cuda_home: /usr/local/cuda
+
+qwen_image:
+  model: models/Qwen-Image-2.1-Turbo
+  acceleration: int8
+
+appearance:
+  model: models/Qwen3.5-9B
+  catalog: data/appearance/appearance_v1
+skin_tone:
+  resolution: 1024
+delight:
+  img_size: 768
+  data_idx: 0
+  skin_mask: 1
+  use_enhancer: 1
+mask_texture:
+  erosion_size: 15
+  optimization_resolution: 256
+  iterations: 151
+  learning_rate: 0.1
+  batch_size: 4
+  threshold: 0.5
+  min_component_area: 1000
+  seed: 0

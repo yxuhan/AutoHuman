@@ -1,4 +1,4 @@
-"""Beijing DashScope API clients. No GPU imports; credentials are never persisted."""
+"""Regional DashScope API clients. No GPU imports; credentials are never persisted."""
 import base64
 import hashlib
 import io
@@ -14,22 +14,39 @@ from urllib.request import Request, urlopen
 
 IMAGE_MODEL = 'qwen-image-2.1-turbo'
 VISION_MODEL = 'qwen3.8-27b'
+DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com'
+
+
+def normalize_base_url(value):
+    base = value.strip().rstrip('/')
+    parsed = urlparse(base)
+    if (parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password
+            or parsed.path or parsed.query or parsed.fragment or any(c.isspace() for c in base)):
+        raise ValueError('Qwen base URL must be an HTTPS service origin without credentials or a path '
+                         '(for example https://dashscope.aliyuncs.com; omit /compatible-mode/v1)')
+    try:
+        parsed.port
+    except ValueError:
+        raise ValueError('Qwen base URL has an invalid port') from None
+    return base
+
+
+def runtime_environment(key, base_url):
+    if not key or not key.strip():
+        raise ValueError('Low-VRAM Qwen API requires --qwen-api-key or DASHSCOPE_API_KEY')
+    return {'DASHSCOPE_API_KEY': key.strip(),
+            'DASHSCOPE_BASE_URL': normalize_base_url(base_url)}
 
 
 def api_key():
     value = os.environ.get('DASHSCOPE_API_KEY', '').strip()
     if not value:
-        raise ValueError('Low-VRAM Qwen API requires --qwen_api_key or DASHSCOPE_API_KEY')
+        raise ValueError('Low-VRAM Qwen API requires --qwen-api-key or DASHSCOPE_API_KEY')
     return value
 
 
 def _base():
-    base = os.environ.get('DASHSCOPE_BASE_URL', 'https://dashscope.aliyuncs.com').rstrip('/')
-    parsed = urlparse(base)
-    if (parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password
-            or parsed.path or parsed.query or parsed.fragment):
-        raise ValueError('DASHSCOPE_BASE_URL must be an HTTPS service origin')
-    return base
+    return normalize_base_url(os.environ.get('DASHSCOPE_BASE_URL', DEFAULT_BASE_URL))
 
 
 def image_url(path):
@@ -101,7 +118,9 @@ def edit_image(path, prompt, seed, cache):
         {'image': image_url(path)}, {'text': prompt}]}]}, 'parameters': {
         'n': 1, 'size': f'{size[0]}*{size[1]}', 'seed': seed,
         'watermark': False, 'prompt_extend': False}}
-    fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    # Preserve existing Beijing cache entries while isolating other API origins.
+    cache_input = payload if _base() == DEFAULT_BASE_URL else {'base_url': _base(), 'payload': payload}
+    fingerprint = hashlib.sha256(json.dumps(cache_input, sort_keys=True).encode()).hexdigest()
     cache.mkdir(parents=True, exist_ok=True)
     target, receipt = cache / (fingerprint + '.png'), cache / (fingerprint + '.json')
     if target.exists() and receipt.exists():

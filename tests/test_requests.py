@@ -1,12 +1,57 @@
 from pathlib import Path, PurePosixPath
 import tempfile
 import unittest
+from unittest import mock
 
 from autohuman.cli import effective_settings
 from autohuman.shared import qwen_environment, server_settings, sha, video_candidates
 
 
 class RequestTests(unittest.TestCase):
+    def test_endpoint_is_bound_to_nondefault_api_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp) / 'settings.json'
+            settings.write_text('{"iterations":12}')
+            beijing = effective_settings(settings, low_vram=True)
+            singapore = effective_settings(settings, low_vram=True,
+                                           qwen_base_url='https://dashscope-intl.aliyuncs.com/')
+            self.assertNotIn('qwen_base_url', beijing)
+            self.assertEqual(singapore['qwen_base_url'], 'https://dashscope-intl.aliyuncs.com')
+            self.assertNotEqual(beijing, singapore)
+            self.assertEqual(effective_settings(settings), effective_settings(
+                settings, qwen_base_url='https://dashscope-intl.aliyuncs.com'))
+
+    def test_low_vram_config_reuses_geo_without_resolving_local_qwen(self):
+        from autohuman.conda_env import resolve_config
+        cfg = {'conda_envs': {'geo': 'autohuman-geo', 'rdf': 'autohuman-rdf', 'qwen': 'autohuman-qwen'},
+               'qwen_image': {'model': 'unused-local-model'}}
+        def interpreter(name):
+            if name == 'autohuman-qwen':
+                raise AssertionError('API profile must not require the local Qwen environment')
+            return '/envs/' + name + '/bin/python'
+        with mock.patch('autohuman.conda_env.python_for', side_effect=interpreter):
+            resolved = resolve_config(cfg, Path('/srv/AutoHuman'), low_vram=True)
+        self.assertEqual(resolved['paths']['vlm_python'], '/envs/autohuman-geo/bin/python')
+        self.assertEqual(resolved['qwen_image']['python'], '/envs/autohuman-geo/bin/python')
+        self.assertEqual(cfg['conda_envs']['qwen'], 'autohuman-qwen')
+
+    def test_bundled_default_and_preserved_local_config_use_actual_file_hash(self):
+        from autohuman.shared import server_config_path
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root / 'configs').mkdir()
+            default = root / 'configs/default.yaml'
+            local = root / 'configs/server.local.yaml'
+            default.write_text('qwen_image: {acceleration: int8}\n')
+            with mock.patch('autohuman.shared.ROOT', root):
+                self.assertEqual(server_config_path('configs/default.yaml'), default)
+                local.write_text('qwen_image: {acceleration: bf16}\n')
+                self.assertEqual(server_config_path('configs/default.yaml'), local)
+                request = {'server_config': 'configs/default.yaml', 'server_config_sha256': sha(local)}
+                self.assertEqual(server_settings(request)['qwen_image']['acceleration'], 'bf16')
+                local.write_text('qwen_image: {acceleration: int8}\n')
+                with self.assertRaisesRegex(ValueError, 'configuration changed'):
+                    server_settings(request)
+
     def test_default_settings_leave_feature_flags_to_cli(self):
         import json
 

@@ -15,6 +15,7 @@ sys.path[:0] = [str(ROOT / "client"), str(ROOT)]
 from autohuman.shared import read, write, utc, video_candidates
 from autohuman.crease_contract import DETECTOR_ID, INPUTS
 from autohuman.crease_fit import validate_fit
+from autohuman.qwen_api import DEFAULT_BASE_URL, normalize_base_url, runtime_environment
 from common import lock, sha
 from transport import SSH
 from workflow import (
@@ -31,14 +32,17 @@ def message(text):
     print(time.strftime("[%H:%M:%S] ") + text, flush=True)
 
 
-def effective_settings(path, bald=False, low_vram=False):
+def effective_settings(path, bald=False, low_vram=False, qwen_base_url=DEFAULT_BASE_URL):
     from autohuman.low_vram import request_settings
 
     settings = read(path)
     settings["bald_edit"] = bald
     settings.pop("low_vram", None)
     settings.pop("low_vram_profile", None)
+    settings.pop("qwen_base_url", None)
     settings.update(request_settings(low_vram))
+    if low_vram and normalize_base_url(qwen_base_url) != DEFAULT_BASE_URL:
+        settings["qwen_base_url"] = normalize_base_url(qwen_base_url)
     return settings
 
 
@@ -173,8 +177,12 @@ def main():
                    help='Enable Qwen hair removal for calibrated views (disabled by default)')
     p.add_argument('--low-vram', action='store_true',
                    help='Use Qwen APIs, WildCap checkpointing and texture gradient accumulation')
-    p.add_argument('--qwen_api_key', default=os.environ.get('DASHSCOPE_API_KEY'),
-                   help='Beijing DashScope API key; defaults to DASHSCOPE_API_KEY (never saved)')
+    p.add_argument('--qwen-api-key', '--qwen_api_key', dest='qwen_api_key',
+                   default=os.environ.get('DASHSCOPE_API_KEY'),
+                   help='DashScope API key for the selected region; defaults to DASHSCOPE_API_KEY (never saved)')
+    p.add_argument('--qwen-base-url', '--qwen_base_url', dest='qwen_base_url',
+                   default=DEFAULT_BASE_URL,
+                   help='Qwen HTTPS service origin without a path (default: Beijing, %(default)s)')
     p.add_argument("--status", action="store_true")
     p.add_argument(
         "--compare-only",
@@ -200,6 +208,10 @@ def main():
     p.add_argument('--mesh-resolution',help='TSDF mesh resolution: auto or integer >=64; overrides settings')
     p.add_argument('--mesh-target-mb',type=float,help='Auto mesh PLY target in decimal MB (default 5)')
     a = p.parse_args()
+    try:
+        a.qwen_base_url = normalize_base_url(a.qwen_base_url)
+    except ValueError as exc:
+        p.error(str(exc))
     if a.mesh_resolution is not None and a.mesh_resolution != 'auto':
         try:
             a.mesh_resolution=int(a.mesh_resolution)
@@ -221,7 +233,7 @@ def main():
     full_materials = not (a.geometry_only or a.build_texture or a.masks_only)
     needs_qwen = full_materials or (a.bald and not a.masks_only)
     if a.low_vram and needs_qwen and not (a.status or a.compare_only) and not (a.qwen_api_key or '').strip():
-        p.error('--low-vram requires --qwen_api_key or DASHSCOPE_API_KEY for Qwen stages')
+        p.error('--low-vram requires --qwen-api-key or DASHSCOPE_API_KEY for Qwen stages')
     cfg = read(a.config)
     ssh = SSH(cfg["remote"])
     remote = ssh.root / "runs/autohuman" / a.name
@@ -229,7 +241,7 @@ def main():
 
     def remote_run(command, action):
         if a.low_vram and a.qwen_api_key and action == 'start':
-            return ssh.run_with_env(command, {'DASHSCOPE_API_KEY': a.qwen_api_key.strip()})
+            return ssh.run_with_env(command, runtime_environment(a.qwen_api_key, a.qwen_base_url))
         return ssh.run(command)
 
     def rpc(action):
@@ -275,7 +287,7 @@ def main():
             write(folder / "result.json", result)
             ssh.upload(folder / "result.json", remote / "result.json")
             return
-        settings = effective_settings(a.settings, a.bald, a.low_vram)
+        settings = effective_settings(a.settings, a.bald, a.low_vram, a.qwen_base_url)
         if a.low_vram:
             message('Low VRAM: Qwen image/vision APIs, FP32 prior checkpointing, texture gradient accumulation')
         if a.mesh_resolution is not None:settings['mesh_resolution']=a.mesh_resolution
@@ -291,8 +303,9 @@ def main():
         video = Path(a.video).resolve(strict=True) if a.video else None
         server_config = cfg["remote"].get("config", "configs/default.yaml")
         config_sha = ssh.code(
-            "import json,hashlib; from pathlib import Path; "
-            f"print(json.dumps(hashlib.sha256(Path({str(ssh.root / server_config)!r}).read_bytes()).hexdigest()))"
+            f"import json,sys; sys.path.insert(0, {str(ssh.root)!r}); "
+            "from autohuman.shared import server_config_path,sha; "
+            f"print(json.dumps(sha(server_config_path({server_config!r}))))"
         )
         if receipt.exists():
             request = read(receipt)

@@ -5,7 +5,7 @@ The code below was tested on an RTX 4080 with CUDA 12.8.
 ## 1. Get the Source Code
 
 ```bash
-git clone --recursive xxxxx  # TODO
+git clone --recursive https://github.com/yxuhan/AutoHuman
 cd AutoHuman
 ```
 
@@ -143,7 +143,8 @@ python -c 'from fpie.process import ALL_BACKEND; assert "openmp" in ALL_BACKEND'
 
 ### 3.9 Check the Environment
 
-```
+```bash
+conda activate autohuman-geo
 python tools/doctor.py
 ```
 

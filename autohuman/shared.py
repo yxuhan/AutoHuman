@@ -71,14 +71,24 @@ def video_candidates(job, recorded_path):
     return (recorded,)
 
 
+def server_config_path(path):
+    """Use a machine-specific full config when the bundled default is selected."""
+    path = (ROOT / path).resolve()
+    local = ROOT / 'configs/server.local.yaml'
+    if path == (ROOT / 'configs/default.yaml').resolve() and local.is_file():
+        return local
+    return path
+
+
 def server_settings(request):
     import yaml
 
-    path = ROOT / request["server_config"]
+    path = server_config_path(request["server_config"])
     if sha(path) != request["server_config_sha256"]:
         raise ValueError("Server configuration changed; use a new job name")
     from autohuman.conda_env import resolve_config
-    return resolve_config(yaml.safe_load(path.read_text(encoding="utf-8")), ROOT)
+    return resolve_config(yaml.safe_load(path.read_text(encoding="utf-8")), ROOT,
+                          low_vram=request.get("settings", {}).get("low_vram", False))
 
 
 def qwen_environment(server, low_vram=False):
