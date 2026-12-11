@@ -22,7 +22,7 @@ Use a new experiment name when changing saved request settings.
 ## Low-VRAM mode with Qwen APIs
 
 Add `--low-vram` to run bald editing with `qwen-image-2.1-turbo` and skin/iris
-selection with `qwen3.5-plus` on Alibaba Cloud Model Studio (Beijing).
+selection with `qwen3.8-27b` on Alibaba Cloud Model Studio (Beijing).
 The remaining stages keep WildCap FP32 checkpointing and STFR/native UV
 one-view microbatches with gradient accumulation. `--bald` remains opt-in.
 Without `--low-vram`, Qwen continues to use the existing local model configuration.
@@ -43,9 +43,11 @@ The server needs HTTPS access. The origin may be overridden with server-side
 `DASHSCOPE_BASE_URL`; default: `https://dashscope.aliyuncs.com` (Beijing).
 Use a key authorized for both models. Images leave the machine and API calls are billed.
 
-The profile is `qwen-api-v2`, stored in the immutable request. Use a NEW job name
-when switching from the previous `faithful-v1` offline profile. Resume with the same
-flags and provide the key again. API failure never silently falls back to local Qwen.
+The profile is `qwen-api-v3`, stored in the immutable request. It selects
+`qwen3.8-27b` for skin/iris selection; `qwen-api-v2` used `qwen3.5-plus`. Use a NEW
+job name when switching from `qwen-api-v2` or the `faithful-v1` offline profile so
+previous model results are not reused. Resume v3 jobs with the same flags and
+provide the key again. API failure never silently falls back to local Qwen.
 Successful bald frames are cached by exact request content to avoid regenerating
 completed views after a later view fails. Output dimensions are checked strictly.
 Ambiguous network failures are not automatically retried to avoid duplicate billing.

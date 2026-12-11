@@ -49,7 +49,7 @@ class QwenAPITests(unittest.TestCase):
             with mock.patch.object(api,'_post',return_value={'choices':[{'message':{'content':'answer'}}]}) as post:
                 self.assertEqual(api.generate_text([{'role':'user','content':[{'type':'image','image':str(path)},{'type':'text','text':'choose'}]}],160),'answer')
                 payload=post.call_args.args[1]
-                self.assertEqual(payload['model'],'qwen3.5-plus')
+                self.assertEqual(payload['model'],'qwen3.8-27b')
                 self.assertFalse(payload['enable_thinking'])
                 self.assertTrue(payload['messages'][0]['content'][0]['image_url']['url'].startswith('data:image/png;base64,'))
 
@@ -72,7 +72,7 @@ class QwenAPITests(unittest.TestCase):
             with mock.patch.dict(sys.modules,{'torch':None,'transformers':None}), mock.patch.dict(os.environ,{'DASHSCOPE_API_KEY':'dummy'}), mock.patch.object(api,'generate_text',side_effect=responses) as generate:
                 answer,model,skin,refinement=infer('no-local-model',[image],'prompt',root,catalog,True)
                 self.assertEqual(generate.call_count,3)
-                self.assertEqual(model,'qwen3.5-plus');self.assertEqual(answer['skin_id'],'F03')
+                self.assertEqual(model,'qwen3.8-27b');self.assertEqual(answer['skin_id'],'F03')
                 self.assertEqual(skin['rgb_srgb_uint8'],[100,80,60])
                 self.assertEqual(len(refinement['fine_candidates']),64)
 

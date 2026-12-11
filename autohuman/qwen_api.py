@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 IMAGE_MODEL = 'qwen-image-2.1-turbo'
-VISION_MODEL = 'qwen3.5-plus'
+VISION_MODEL = 'qwen3.8-27b'
 
 
 def api_key():

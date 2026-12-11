@@ -82,7 +82,7 @@ class RequestTests(unittest.TestCase):
             low = effective_settings(settings, low_vram=True)
             self.assertNotIn("low_vram", standard)
             self.assertTrue(low["low_vram"])
-            self.assertEqual(low["low_vram_profile"], "qwen-api-v2")
+            self.assertEqual(low["low_vram_profile"], "qwen-api-v3")
             self.assertFalse(low["bald_edit"])
             self.assertNotEqual(standard, low)
             self.assertEqual(low, effective_settings(settings, low_vram=True))
