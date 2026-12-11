@@ -79,7 +79,7 @@ def parse_args(argv=None):
     parser.add_argument("--low-vram", action="store_true", default=requested(),
                         help="Keep BF16 weights and VAE execution; offload text/transformer layers to CPU")
     args = parser.parse_args(argv)
-    if not args.model or not (args.model / "model_index.json").is_file():
+    if not args.low_vram and (not args.model or not (args.model / "model_index.json").is_file()):
         parser.error("Set --model or QWEN_IMAGE_MODEL to a local Diffusers model directory")
     if len({p.stem for p in args.inputs}) != len(args.inputs):
         parser.error("Input images must have distinct stems")
@@ -94,6 +94,9 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.low_vram:
+        from autohuman.qwen_api import bald_main
+        return bald_main(args)
     import torch
     from PIL import Image
     from diffusers.pipelines.qwenimage21.pipeline_qwenimage21 import calculate_dimensions

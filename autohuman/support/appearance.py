@@ -101,16 +101,23 @@ No free RGB, UV numbers, extra fields or markdown. If both iris colors appear th
 
 
 def infer(model_path,photos,prompt,output,catalog,low_vram=False):
-    import torch
-    from transformers import AutoProcessor, Qwen3_5ForConditionalGeneration
-    processor=AutoProcessor.from_pretrained(model_path,local_files_only=True)
-    model=Qwen3_5ForConditionalGeneration.from_pretrained(model_path,dtype=torch.bfloat16,
-        **appearance_placement(low_vram),attn_implementation='sdpa',local_files_only=True).eval()
-    def generate(messages,limit):
-        inputs=processor.apply_chat_template(messages,tokenize=True,add_generation_prompt=True,
-            enable_thinking=False,return_dict=True,return_tensors='pt').to(model.device)
-        with torch.inference_mode():tokens=model.generate(**inputs,max_new_tokens=limit,do_sample=False)
-        return processor.batch_decode(tokens[:,inputs['input_ids'].shape[1]:],skip_special_tokens=True)[0]
+    if low_vram:
+        from autohuman.qwen_api import generate_text, VISION_MODEL, api_key
+        api_key()
+        model_id = VISION_MODEL
+        generate = generate_text
+    else:
+        import torch
+        from transformers import AutoProcessor, Qwen3_5ForConditionalGeneration
+        processor=AutoProcessor.from_pretrained(model_path,local_files_only=True)
+        model=Qwen3_5ForConditionalGeneration.from_pretrained(model_path,dtype=torch.bfloat16,
+            **appearance_placement(low_vram),attn_implementation='sdpa',local_files_only=True).eval()
+        def generate(messages,limit):
+            inputs=processor.apply_chat_template(messages,tokenize=True,add_generation_prompt=True,
+                enable_thinking=False,return_dict=True,return_tensors='pt').to(model.device)
+            with torch.inference_mode():tokens=model.generate(**inputs,max_new_tokens=limit,do_sample=False)
+            return processor.batch_decode(tokens[:,inputs['input_ids'].shape[1]:],skip_special_tokens=True)[0]
+        model_id = model.config._name_or_path
     photo_content=[]
     if not photos:raise ValueError('At least one same-person face image is required')
     for path in photos:
@@ -163,7 +170,7 @@ def infer(model_path,photos,prompt,output,catalog,low_vram=False):
             if fine is None:raise ValueError('Fine skin ID is not in the native candidate set')
             coarse_answer=dict(value);value['skin_id']=fine['id']
             validate(value,{**catalog,'skin':candidates})
-            return value,model.config._name_or_path,fine,{'coarse_selection':coarse_answer,'coarse_skin':coarse,
+            return value,model_id,fine,{'coarse_selection':coarse_answer,'coarse_skin':coarse,
                 'fine_candidates':candidates,'fine_prompt_sha256':sha(output/'skin_fine_prompt.txt')}
         except (ValueError,TypeError):
             fine_messages.extend([{'role':'assistant','content':raw},{'role':'user','content':
@@ -208,13 +215,13 @@ def main():
     write_json(out/'manifest.json',{'status':'succeeded','mode':'qwen35_face_set_native_skin_v3',
         'skin_tone_image':str(image),'skin':skin,'iris':iris,'selection':answer,'references':refs,
         'catalog_sha256':sha(catalog_path),'prompt_sha256':sha(out/'prompt.txt'),'model':model,
-        'model_config_sha256':sha(Path(settings['model'])/'config.json'),
+        'model_config_sha256':None if low_vram else sha(Path(settings['model'])/'config.json'),
         'source_observation':(out/'source_observation.txt').read_text(),
         'skin_refinement':refinement,
         'skin_search':{'source':'UE GetSkinTone native continuous picker','export_resolution':[256,256],
                        'method':'8x8 coarse regions then 8x8 native samples within chosen region',
                        'effective_choices':4096,'free_rgb_or_uv':False},
-        'generation':{'dtype':'bfloat16','do_sample':False,'enable_thinking':False,'attention':'sdpa','low_vram':low_vram},
+        'generation':{'backend':'dashscope_api' if low_vram else 'local', 'dtype':None if low_vram else 'bfloat16','do_sample':False,'enable_thinking':False,'attention':None if low_vram else 'sdpa','low_vram':low_vram},
         'input_images':{p.name:sha(p) for p in [out/(v['role']+'.png') for v in refs]+[
             out/'skin.png',out/'iris_colors.png',out/'iris_patterns.png',out/'skin_full_palette.png',out/'skin_fine.png']}})
     print(json.dumps({'skin':skin,'iris':iris}),flush=True)

@@ -56,6 +56,20 @@ class SSH:
                     time.sleep(min(2 ** attempt, 15))
         raise ConnectionError(f"SSH failed after {retries} attempts: {error}")
 
+    def run_with_env(self, argv, environment, timeout=90):
+        """Pass credentials through encrypted SSH stdin, never command arguments."""
+        source = (
+            "import json,os,subprocess,sys;v=json.load(sys.stdin);"
+            "e=os.environ.copy();e.update(v['env']);"
+            "p=subprocess.run(v['argv'],env=e,stdin=subprocess.DEVNULL);sys.exit(p.returncode)"
+        )
+        payload = json.dumps({'argv': list(map(str, argv)), 'env': environment}).encode()
+        result = subprocess.run(self.command([self.python, '-c', source]), input=payload,
+                                capture_output=True, timeout=timeout)
+        if result.returncode:
+            raise RuntimeError('Remote authenticated command failed; check server task logs')
+        return result.stdout.decode('utf-8')
+
     def code(self, source):
         return json.loads(self.run([self.python, "-c", source]))
 

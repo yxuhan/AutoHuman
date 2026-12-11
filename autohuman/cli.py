@@ -1,6 +1,7 @@
 """Create a personalized MetaHuman from a video using a Linux GPU server and Unreal Editor."""
 
 import argparse
+import os
 import json
 from pathlib import Path
 import re
@@ -171,7 +172,9 @@ def main():
     p.add_argument('--bald', action='store_true',
                    help='Enable Qwen hair removal for calibrated views (disabled by default)')
     p.add_argument('--low-vram', action='store_true',
-                   help='Enable faithful CPU offload, WildCap checkpointing and texture gradient accumulation')
+                   help='Use Qwen APIs, WildCap checkpointing and texture gradient accumulation')
+    p.add_argument('--qwen_api_key', default=os.environ.get('DASHSCOPE_API_KEY'),
+                   help='Beijing DashScope API key; defaults to DASHSCOPE_API_KEY (never saved)')
     p.add_argument("--status", action="store_true")
     p.add_argument(
         "--compare-only",
@@ -216,21 +219,29 @@ def main():
     if a.device < 0:
         p.error("--device must be nonnegative")
     full_materials = not (a.geometry_only or a.build_texture or a.masks_only)
+    needs_qwen = full_materials or (a.bald and not a.masks_only)
+    if a.low_vram and needs_qwen and not (a.status or a.compare_only) and not (a.qwen_api_key or '').strip():
+        p.error('--low-vram requires --qwen_api_key or DASHSCOPE_API_KEY for Qwen stages')
     cfg = read(a.config)
     ssh = SSH(cfg["remote"])
     remote = ssh.root / "runs/autohuman" / a.name
     folder = ROOT / ".local/autohuman" / a.name
 
+    def remote_run(command, action):
+        if a.low_vram and a.qwen_api_key and action == 'start':
+            return ssh.run_with_env(command, {'DASHSCOPE_API_KEY': a.qwen_api_key.strip()})
+        return ssh.run(command)
+
     def rpc(action):
         return json.loads(
-            ssh.run(
+            remote_run(
                 [
                     ssh.python,
                     ssh.root / "autohuman/distributed/server.py",
                     action,
                     "--job",
                     remote,
-                ]
+                ], action
             )
         )
 
@@ -244,7 +255,7 @@ def main():
         ]
         if a.build_texture:
             command.append("--delight-only")
-        return json.loads(ssh.run(command))
+        return json.loads(remote_run(command, action))
 
     if a.status:
         state = rpc("status")
@@ -266,7 +277,7 @@ def main():
             return
         settings = effective_settings(a.settings, a.bald, a.low_vram)
         if a.low_vram:
-            message('Low VRAM: faithful BF16 CPU offload, FP32 prior checkpointing, texture gradient accumulation')
+            message('Low VRAM: Qwen image/vision APIs, FP32 prior checkpointing, texture gradient accumulation')
         if a.mesh_resolution is not None:settings['mesh_resolution']=a.mesh_resolution
         if a.mesh_target_mb is not None:settings['mesh_target_mb']=a.mesh_target_mb
         if (folder / "local_config.json").exists() and read(

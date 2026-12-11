@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_FLAG = "AUTOHUMAN_LOW_VRAM"
-PROFILE = "faithful-v1"
+PROFILE = "qwen-api-v2"
 
 
 def requested():

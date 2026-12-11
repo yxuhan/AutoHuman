@@ -19,31 +19,38 @@ Manual override: --mesh-resolution 768 (one export, no automatic correction).
 Settings: mesh_resolution, mesh_target_mb, mesh_initial_resolution, mesh_max_resolution, mesh_size_tolerance.
 Use a new experiment name when changing saved request settings.
 
-## Faithful low-VRAM mode
+## Low-VRAM mode with Qwen APIs
 
-Add `--low-vram` to enable all faithful memory optimizations together:
+Add `--low-vram` to run bald editing with `qwen-image-2.1-turbo` and skin/iris
+selection with `qwen3.5-plus` on Alibaba Cloud Model Studio (Beijing).
+The remaining stages keep WildCap FP32 checkpointing and STFR/native UV
+one-view microbatches with gradient accumulation. `--bald` remains opt-in.
+Without `--low-vram`, Qwen continues to use the existing local model configuration.
 
 ```powershell
-& 'D:\UE_5.8\Engine\Binaries\ThirdParty\Python3\Win64\python.exe' `
-  -u -B 'D:\PHD\Research\AutoHuman\run.py' `
-  --name Subject01LowVRAM --video 'D:\Videos\subject.mov' --bald --low-vram --device 0
+$env:DASHSCOPE_API_KEY = '<your Beijing API key>'
+& 'D:/UE_5.8/Engine/Binaries/ThirdParty/Python3/Win64/python.exe' `
+  -u -B 'D:/PHD/Research/AutoHuman/run.py' `
+  --name Subject01API --video 'D:/Videos/subject.mov' --bald --low-vram `
+  --qwen_api_key $env:DASHSCOPE_API_KEY --device 0
 ```
 
-The profile keeps BF16 Qwen weights, uses fine-grained CPU offload for bald editing
-and layer CPU offload for skin/iris selection, checkpoints WildCap's FP32 UNet
-blocks, and uses one-view texture microbatches with gradient accumulation to retain
-the original effective batch and optimizer updates for STFR and native UV fitting.
-It preserves image/UV resolutions, loss definitions, sampling steps and DDPS candidates.
-It overrides `qwen_image.acceleration=int8` with unquantized BF16 for this job;
-ordinary runs keep their existing configuration. `--bald` remains opt-in.
+`--qwen_api_key` defaults to `DASHSCOPE_API_KEY`. The key is transmitted to the
+server through SSH stdin, inherited by task processes, and never saved in task
+requests, YAML, manifests or logs. Supplying a literal key on the command line can
+expose it in shell history/process listings; prefer the environment-variable default.
+The server needs HTTPS access. The origin may be overridden with server-side
+`DASHSCOPE_BASE_URL`; default: `https://dashscope.aliyuncs.com` (Beijing).
+Use a key authorized for both models. Images leave the machine and API calls are billed.
 
-The mode is saved in the immutable task request. Repeat `--low-vram` (and `--bald`
-if enabled) when resuming; use a new name to change modes. Existing jobs are not
-silently converted. The setting is supported with `--geometry-only`, `--build-texture`
-and `--masks-only`; only applicable stages run.
+The profile is `qwen-api-v2`, stored in the immutable request. Use a NEW job name
+when switching from the previous `faithful-v1` offline profile. Resume with the same
+flags and provide the key again. API failure never silently falls back to local Qwen.
+Successful bald frames are cached by exact request content to avoid regenerating
+completed views after a later view fails. Output dimensions are checked strictly.
+Ambiguous network failures are not automatically retried to avoid duplicate billing.
+Skin and iris retain the original multi-pass finite-candidate validation.
 
-LJF stage measurements were below 12 GiB with this profile, but physical 12GB-card
-end-to-end acceptance is still required. CPU offload trades latency and system RAM
-for GPU memory; the measured BF16 bald process used about 36.8 GiB host RAM.
-Checkpointing and floating-point accumulation may change final rounding; this is
-not a promise of bitwise-identical optimization results for every input.
+Commercial API results require quality acceptance; they are not guaranteed to match
+local BF16 pixels or local Qwen3.5-9B selections. This change is not a physical
+12GB VRAM / 8GB RAM end-to-end hardware certification.

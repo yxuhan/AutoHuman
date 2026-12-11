@@ -68,7 +68,7 @@ def edit_views(source, work):
                 os.environ.get("QWEN_IMAGE_PYTHON", sys.executable),
                 Path(__file__).with_name("qwen_edit.py"),
                 "--out_dir", attempt, "--inputs", *(source / "raw_frames" / name for name in names),
-            ], check=True)
+            ], check=True, env={**os.environ, "AUTOHUMAN_QWEN_API_CACHE": str(root / "api_cache")})
             (attempt / "complete").touch()
             attempt.rename(edited)
     return edited
