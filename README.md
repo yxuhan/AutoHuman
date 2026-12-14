@@ -39,7 +39,19 @@ Choose the server setup guide for your hardware:
 
 > **Note:** The main difference between the two profiles is how Qwen runs: the standard profile deploys the models locally, while the low-VRAM profile calls the Qwen APIs, at an estimated API cost of **US$0.30 per AutoHuman run**. The low-VRAM profile also enables memory-saving techniques, including gradient checkpointing during optimization.
 
+### Tips for Better Performance
 
+For better reconstruction quality, follow these capture guidelines:
+
+- **Keep the subject still.** Maintain a fixed head position and a consistent neutral facial expression throughout the recording.
+- **Move the camera slowly and smoothly** to avoid motion blur.
+- **Capture a wide range of viewpoints** to cover as much of the facial surface as possible.
+- **Keep the entire face in every frame**, including the forehead, chin, and both sides of the face.
+- **Let the face fill as much of the image as possible** while keeping it fully within the frame.
+- **Keep the eyes open throughout the recording.**
+- **Maintain a fixed gaze.** Ask the subject to look at a fixed point in the scene rather than following the camera or looking at the photographer.
+
+Example capture video: [Google Drive link](https://drive.google.com/file/d/1zwl7SW_aEsNBpEqpTHpCewi6RjE4NwOe/view?usp=sharing).
 
 ### Run AutoHuman
 
