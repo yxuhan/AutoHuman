@@ -6,7 +6,7 @@
 
 Technical Report, 2026.12
 
-[Project Page](https://yxuhan.github.io/AutoHuman/index.html) | [Paper]() | [Video]()
+[Project Page](https://yxuhan.github.io/AutoHuman/index.html) | [Paper](https://arxiv.org/abs/2612.21482) | [Video]()
 
 AutoHuman is a fully automatic pipeline that creates a personalized, animatable MetaHuman from a single smartphone video captured in the wild.
 
@@ -35,7 +35,7 @@ Choose the server setup guide for your hardware:
 | Server profile | GPU VRAM | System RAM | Setup guide |
 | --- | --- | --- | --- |
 | Standard | 24 GB or more (e.g. RTX 3090) | 32 GB or more | [ENV_SERVER.md](ENV_SERVER.md) |
-| Low VRAM | 12 GB or more (e.g. RTX 2080ti) | 16 GB or more | [ENV_SERVER_LOW_VRAM.md](ENV_SERVER_LOW_VRAM.md) |
+| Low VRAM | 11 GB or more (e.g. RTX 2080ti) | 16 GB or more | [ENV_SERVER_LOW_VRAM.md](ENV_SERVER_LOW_VRAM.md) |
 
 > **Note:** The main difference between the two profiles is how Qwen runs: the standard profile deploys the models locally, while the low-VRAM profile calls the Qwen APIs, at an estimated API cost of **US$0.30 per AutoHuman run**. The low-VRAM profile also enables memory-saving techniques, including gradient checkpointing during optimization.
 
