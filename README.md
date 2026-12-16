@@ -106,7 +106,7 @@ Then, run the following commands in PowerShell from the **Windows PC** AutoHuman
     --eye-crease                         <# Refine the Identity solve with detected eye creases. #> `
     --low-vram                           <# Use Qwen APIs and memory-saving optimization. #> `
     --qwen-api-key '<your Qwen API key>' <# Authenticate Qwen API calls with your Bailian key. #> `
-    --qwen-base-url 'https://dashscope.aliyuncs.com' <# Use the API Host matching your key's region; Beijing by default. #> `
+    --qwen-base-url 'https://dashscope.aliyuncs.com' <# Paste the API Host for your key's region with or without https://. #> `
     --device 0                           <# Select the CUDA GPU index on the Ubuntu server. #>
 ```
 

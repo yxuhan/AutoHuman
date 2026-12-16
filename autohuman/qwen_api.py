@@ -18,11 +18,14 @@ DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com'
 
 
 def normalize_base_url(value):
-    base = value.strip().rstrip('/')
+    base = value.strip()
+    if '://' not in base:
+        base = 'https://' + base
+    base = base.rstrip('/')
     parsed = urlparse(base)
     if (parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password
             or parsed.path or parsed.query or parsed.fragment or any(c.isspace() for c in base)):
-        raise ValueError('Qwen base URL must be an HTTPS service origin without credentials or a path '
+        raise ValueError('Use a Qwen API host or HTTPS URL without credentials or a path '
                          '(for example https://dashscope.aliyuncs.com; omit /compatible-mode/v1)')
     try:
         parsed.port

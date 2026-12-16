@@ -182,7 +182,7 @@ def main():
                    help='DashScope API key for the selected region; defaults to DASHSCOPE_API_KEY (never saved)')
     p.add_argument('--qwen-base-url', '--qwen_base_url', dest='qwen_base_url',
                    default=DEFAULT_BASE_URL,
-                   help='Qwen HTTPS service origin without a path (default: Beijing, %(default)s)')
+                   help='Qwen API host with or without https://, no path (default: Beijing, %(default)s)')
     p.add_argument("--status", action="store_true")
     p.add_argument(
         "--compare-only",

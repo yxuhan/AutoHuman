@@ -22,11 +22,23 @@ class QwenAPITests(unittest.TestCase):
             self.assertEqual(api._base(), 'https://dashscope.aliyuncs.com')
         self.assertEqual(api.normalize_base_url(' https://dashscope-intl.aliyuncs.com/ '),
                          'https://dashscope-intl.aliyuncs.com')
-        for value in ('http://example.com', 'https://example.com/compatible-mode/v1',
+        for value in ('http://example.com', 'ftp://example.com', 'https://', '   ',
+                      'example.com/api/v1', 'https://example.com/compatible-mode/v1',
+                      'user:secret@example.com', 'example.com?key=x', 'example.com#fragment',
                       'https://user:secret@example.com', 'https://example.com?key=x',
                       'https://example.com#fragment', 'https://example.com:bad', ''):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 api.normalize_base_url(value)
+
+    def test_api_host_and_https_url_use_the_same_origin(self):
+        host = 'llm-example.cn-beijing.maas.aliyuncs.com'
+        for value in (host, 'https://' + host, '  ' + host + '/  '):
+            with self.subTest(value=value):
+                env = api.runtime_environment('dummy', value)
+                self.assertEqual(env['DASHSCOPE_BASE_URL'], 'https://' + host)
+                with mock.patch.dict(os.environ, {'DASHSCOPE_BASE_URL': value}):
+                    self.assertEqual(api._base(), 'https://' + host)
+        self.assertEqual(api.normalize_base_url('dashscope.aliyuncs.com'), api.DEFAULT_BASE_URL)
 
     def test_cli_validates_base_url_before_connecting(self):
         from autohuman import cli
@@ -42,13 +54,13 @@ class QwenAPITests(unittest.TestCase):
         for key_option in ('--qwen-api-key', '--qwen_api_key'):
             with mock.patch.object(sys, 'argv', ['run.py', '--name', 'Example', '--low-vram',
                                                 key_option, 'dummy', '--qwen-base-url',
-                                                'https://dashscope-intl.aliyuncs.com']), \
+                                                'dashscope-intl.aliyuncs.com']), \
                     mock.patch.object(cli, 'read', side_effect=RuntimeError('parsed OK')), \
                     self.assertRaisesRegex(RuntimeError, 'parsed OK'):
                 cli.main()
 
     def test_requests_use_selected_origin_for_both_api_routes(self):
-        environment = api.runtime_environment(' dummy ', 'https://dashscope-intl.aliyuncs.com/')
+        environment = api.runtime_environment(' dummy ', 'dashscope-intl.aliyuncs.com/')
         for route in ('/compatible-mode/v1/chat/completions',
                       '/api/v1/services/aigc/multimodal-generation/generation'):
             with mock.patch.dict(os.environ, environment), \
