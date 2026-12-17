@@ -87,8 +87,12 @@ def server_settings(request):
     if sha(path) != request["server_config_sha256"]:
         raise ValueError("Server configuration changed; use a new job name")
     from autohuman.conda_env import resolve_config
-    return resolve_config(yaml.safe_load(path.read_text(encoding="utf-8")), ROOT,
-                          low_vram=request.get("settings", {}).get("low_vram", False))
+    settings = request.get("settings", {})
+    cfg = resolve_config(yaml.safe_load(path.read_text(encoding="utf-8")), ROOT,
+                         low_vram=settings.get("low_vram", False))
+    if "qwen_image_acceleration" in settings:
+        cfg["qwen_image"]["acceleration"] = settings["qwen_image_acceleration"]
+    return cfg
 
 
 def qwen_environment(server, low_vram=False):

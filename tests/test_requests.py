@@ -79,7 +79,7 @@ class RequestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             settings = Path(tmp) / "settings.json"
             settings.write_text('{"bald_edit": false}')
-            saved = {"bald_edit": True}
+            saved = {"bald_edit": True, "qwen_image_acceleration": "int8"}
 
             self.assertEqual(saved, effective_settings(settings, bald=True))
             self.assertNotEqual(saved, effective_settings(settings))
@@ -103,8 +103,33 @@ class RequestTests(unittest.TestCase):
             )
             self.assertEqual(
                 effective_settings(settings, bald=True),
-                {"iterations": 12, "bald_edit": True},
+                {"iterations": 12, "bald_edit": True, "qwen_image_acceleration": "int8"},
             )
+
+    def test_local_bald_mode_is_bound_to_job_and_overrides_yaml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            path.write_text('{"qwen_image_acceleration": "bf16"}')
+            cfg = Path(tmp) / "server.yaml"
+            fast = effective_settings(path, bald=True)
+            offload = effective_settings(path, bald=True, qwen_cpu_offload=True)
+            self.assertNotEqual(fast, offload)
+            for mode in ("int8", "bf16"):
+                cfg.write_text(f"qwen_image: {{model: test, python: python, acceleration: {mode}}}\n")
+                request = {"server_config": str(cfg), "server_config_sha256": sha(cfg)}
+                for settings, expected in ((fast, "int8"), (offload, "bf16"), ({"bald_edit": True}, mode)):
+                    server = server_settings({**request, "settings": settings})
+                    self.assertEqual(qwen_environment(server)["QWEN_IMAGE_ACCELERATION"], expected)
+                self.assertEqual(sha(cfg), request["server_config_sha256"])
+
+    def test_offload_only_applies_to_local_bald(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            path.write_text('{"qwen_image_acceleration": "bf16"}')
+            for options in ({}, {"bald": True, "low_vram": True}):
+                standard = effective_settings(path, **options)
+                self.assertNotIn("qwen_image_acceleration", standard)
+                self.assertEqual(standard, effective_settings(path, qwen_cpu_offload=True, **options))
 
     def test_int8_is_default_but_bf16_is_supported(self):
         qwen = {"model": "models/qwen-test", "python": "/opt/bin/python"}

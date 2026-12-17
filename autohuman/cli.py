@@ -32,7 +32,8 @@ def message(text):
     print(time.strftime("[%H:%M:%S] ") + text, flush=True)
 
 
-def effective_settings(path, bald=False, low_vram=False, qwen_base_url=DEFAULT_BASE_URL):
+def effective_settings(path, bald=False, low_vram=False, qwen_base_url=DEFAULT_BASE_URL,
+                       qwen_cpu_offload=False):
     from autohuman.low_vram import request_settings
 
     settings = read(path)
@@ -40,6 +41,9 @@ def effective_settings(path, bald=False, low_vram=False, qwen_base_url=DEFAULT_B
     settings.pop("low_vram", None)
     settings.pop("low_vram_profile", None)
     settings.pop("qwen_base_url", None)
+    settings.pop("qwen_image_acceleration", None)
+    if bald and not low_vram:
+        settings["qwen_image_acceleration"] = "bf16" if qwen_cpu_offload else "int8"
     settings.update(request_settings(low_vram))
     if low_vram and normalize_base_url(qwen_base_url) != DEFAULT_BASE_URL:
         settings["qwen_base_url"] = normalize_base_url(qwen_base_url)
@@ -175,6 +179,8 @@ def main():
                    help='Refine the first Identity solve with automatically detected upper eye creases')
     p.add_argument('--bald', action='store_true',
                    help='Enable Qwen hair removal for calibrated views (disabled by default)')
+    p.add_argument('--qwen-cpu-offload', action='store_true',
+                   help='Use BF16 with CPU offloading for local --bald instead of INT8 (recommended for 24 GB GPUs)')
     p.add_argument('--low-vram', action='store_true',
                    help='Use Qwen APIs, WildCap checkpointing and texture gradient accumulation')
     p.add_argument('--qwen-api-key', '--qwen_api_key', dest='qwen_api_key',
@@ -287,7 +293,8 @@ def main():
             write(folder / "result.json", result)
             ssh.upload(folder / "result.json", remote / "result.json")
             return
-        settings = effective_settings(a.settings, a.bald, a.low_vram, a.qwen_base_url)
+        settings = effective_settings(a.settings, a.bald, a.low_vram, a.qwen_base_url,
+                                      qwen_cpu_offload=a.qwen_cpu_offload)
         if a.low_vram:
             message('Low VRAM: Qwen image/vision APIs, FP32 prior checkpointing, texture gradient accumulation')
         if a.mesh_resolution is not None:settings['mesh_resolution']=a.mesh_resolution
@@ -323,6 +330,9 @@ def main():
                 )
             if request["server_config_sha256"] != config_sha:
                 raise ValueError("Server configuration changed; use a new job name")
+            # Older jobs used the server YAML alone. Preserve their request and cached stages.
+            if not a.qwen_cpu_offload and "qwen_image_acceleration" not in request["settings"]:
+                settings.pop("qwen_image_acceleration", None)
             if request["settings"] != settings:
                 raise ValueError("Settings changed; use a new experiment name")
         else:

@@ -88,6 +88,7 @@ Then, run the following commands in PowerShell from the **Windows PC** AutoHuman
     --name 'Subject01'                 <# Set a unique job name for outputs and resuming. #> `
     --video 'D:/Videos/subject.mov'    <# Select the input video on the Windows PC. #> `
     --bald                             <# Enable optional hair removal using local Qwen. #> `
+    --qwen-cpu-offload                 <# Remove this flag if your GPU has 32 GB of VRAM or more. #> `
     --eye-crease                       <# Refine the Identity solve with detected eye creases. #> `
     --device 0                         <# Select the CUDA GPU index on the Ubuntu server. #>
 ```
