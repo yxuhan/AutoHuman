@@ -6,7 +6,7 @@
 
 Technical Report, 2026.12
 
-[Project Page](https://yxuhan.github.io/AutoHuman/index.html) | [Paper](https://arxiv.org/abs/2612.21482) | [Video]()
+[Project Page](https://yxuhan.github.io/AutoHuman/index.html) | [Paper](https://arxiv.org/abs/2612.21482) | [Tutorial (English)](https://www.youtube.com/watch?v=8mRET_xHBbo) | [Tutorial (中文)](https://www.bilibili.com/video/BV1HLUazAEi2)
 
 AutoHuman is a fully automatic pipeline that creates a personalized, animatable MetaHuman from a single smartphone video captured in the wild.
 
